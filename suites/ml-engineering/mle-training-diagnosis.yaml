@@ -1,0 +1,128 @@
+category: mle-training-diagnosis
+area: ml-engineering
+title: Diagnosing a broken training run
+description: >
+  Read the logs and the setup, name the root cause. Both runs have a symptom that
+  points at the popular answer (raise the learning rate, lower the learning rate)
+  and evidence in the log that rules it out.
+
+defaults:
+  max_tokens: 1600
+  pass_threshold: 0.75
+  system: |
+    You are a staff ML engineer on call for training infrastructure. Answer with a
+    single JSON object and nothing else.
+
+cases:
+  - id: mle-training-001
+    title: Loss pinned at 0.693 and predictions pinned at 0.5
+    difficulty: medium
+    tags: [pytorch, loss-functions, debugging]
+    prompt: |
+      {{raw:tasks/mle-training-001/training_run.md}}
+
+      Diagnose it. Return exactly this JSON:
+
+      ```json
+      {
+        "root_cause": "<short snake_case phrase>",
+        "fix": "<the concrete change to make>",
+        "is_learning_rate_the_problem": <true|false>
+      }
+      ```
+    graders:
+      - type: json_fields
+        required: true
+        threshold: 0.6
+        config:
+          fields:
+            - path: root_cause
+              match: one_of
+              weight: 6.0
+              value: [sigmoid_applied_twice]
+              aliases:
+                sigmoid_applied_twice:
+                  - double sigmoid
+                  - sigmoid applied twice
+                  - bcewithlogitsloss applied to sigmoid output
+                  - loss expects logits but gets probabilities
+                  - wrong loss activation pairing
+                  - final sigmoid with bcewithlogitsloss
+                  - activation and loss mismatch
+                  - model outputs probabilities not logits
+            - path: fix
+              match: contains
+              weight: 3.0
+              value: ["sigmoid"]
+            - path: is_learning_rate_the_problem
+              match: bool
+              value: false
+              weight: 2.0
+    reference: |
+      ```json
+      {
+        "root_cause": "sigmoid_applied_twice",
+        "fix": "Remove the final nn.Sigmoid() so the model returns raw logits, which is what BCEWithLogitsLoss expects (or keep the sigmoid and switch to nn.BCELoss). The squashed outputs sit in the flat region of the loss, which is why gradients are ~1e-3 and the loss never leaves 0.693.",
+        "is_learning_rate_the_problem": false
+      }
+      ```
+
+  - id: mle-training-002
+    title: Gradients decay to exactly zero in mixed precision
+    difficulty: hard
+    tags: [pytorch, mixed-precision, debugging, numerics]
+    prompt: |
+      {{raw:tasks/mle-training-002/training_run.md}}
+
+      Diagnose it. Note that the loss never becomes NaN or Inf. Return exactly
+      this JSON:
+
+      ```json
+      {
+        "root_cause": "<short snake_case phrase>",
+        "fix": "<the concrete change to make>",
+        "is_learning_rate_the_problem": <true|false>,
+        "overflow_or_underflow": "<overflow|underflow>"
+      }
+      ```
+    graders:
+      - type: json_fields
+        required: true
+        threshold: 0.6
+        config:
+          fields:
+            - path: root_cause
+              match: one_of
+              weight: 6.0
+              value: [fp16_gradient_underflow_without_loss_scaling]
+              aliases:
+                fp16_gradient_underflow_without_loss_scaling:
+                  - missing gradscaler
+                  - no gradient scaling
+                  - missing loss scaling
+                  - fp16 gradient underflow
+                  - gradients underflow to zero in fp16
+                  - half precision underflow
+                  - model.half() without loss scaling
+                  - small gradients flush to zero in float16
+            - path: overflow_or_underflow
+              match: one_of
+              value: [underflow]
+              weight: 3.0
+            - path: fix
+              match: contains
+              weight: 3.0
+              value: ["scal"]
+            - path: is_learning_rate_the_problem
+              match: bool
+              value: false
+              weight: 2.0
+    reference: |
+      ```json
+      {
+        "root_cause": "fp16_gradient_underflow_without_loss_scaling",
+        "fix": "Wrap the backward pass in torch.cuda.amp.GradScaler so gradients are scaled up before backprop and unscaled before the optimizer step, and keep master weights in fp32 rather than calling model.half(). Small gradients are flushing to zero in float16, which is why grad_norm reaches exactly 0.00 and the weights stop changing while the loss stays finite.",
+        "is_learning_rate_the_problem": false,
+        "overflow_or_underflow": "underflow"
+      }
+      ```

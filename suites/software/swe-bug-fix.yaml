@@ -1,0 +1,139 @@
+category: swe-bug-fix
+area: software
+title: Bug localisation and repair
+description: >
+  Find and fix a defect in working-looking code from a symptom report. Both cases
+  are bugs that pass a naive read and a naive test: the code is correct on the
+  data people usually try it with, and wrong on the data production actually has.
+
+defaults:
+  max_tokens: 1800
+  pass_threshold: 0.9
+
+cases:
+  - id: swe-bug-fix-001
+    title: Cursor pagination silently drops rows when scores tie
+    difficulty: medium
+    tags: [pagination, ordering, off-by-one]
+    prompt: |
+      Support has escalated a bug in our leaderboard API. Users paging through the
+      full list report that some players never appear, and the totals do not add up.
+      It only reproduces on leaderboards where many players share the same score.
+
+      Here is the module:
+
+      {{file:tasks/swe-bug-fix-001/pager.py}}
+
+      The ordering contract is: **score descending, ties broken by ascending id**.
+      Paging all the way through with any `limit` must yield every row exactly once,
+      in that order.
+
+      Fix the bug. You may change the cursor's representation - it is opaque to
+      callers, who only ever pass back what `page` returned - but keep the
+      `page(rows, limit, cursor=None) -> (window, next_cursor)` signature and keep
+      returning `None` as the cursor once there are no rows left.
+
+      Return the complete fixed module in a single Python code block.
+    graders:
+      - type: python_exec
+        required: true
+        threshold: 1.0
+        config:
+          checker: tasks/swe-bug-fix-001/check.py
+          timeout_s: 60
+    reference: |
+      ```python
+      """Cursor pagination for the public leaderboard.
+
+      Ordering contract: score descending, ties broken by ascending id.
+      """
+
+      from dataclasses import dataclass
+
+
+      @dataclass(frozen=True)
+      class Row:
+          id: int
+          name: str
+          score: int
+
+
+      def _sort_key(row):
+          return (-row.score, row.id)
+
+
+      def page(rows, limit, cursor=None):
+          """Return ``(window, next_cursor)``.
+
+          The cursor is the sort key of the last row handed out, so rows that tie on
+          score are resumed from the exact position rather than by score alone.
+          """
+          ordered = sorted(rows, key=_sort_key)
+
+          if cursor is not None:
+              last_score, last_id = cursor
+              boundary = (-last_score, last_id)
+              ordered = [r for r in ordered if _sort_key(r) > boundary]
+
+          window = ordered[:limit]
+          next_cursor = (window[-1].score, window[-1].id) if len(window) == limit else None
+          return window, next_cursor
+      ```
+
+  - id: swe-bug-fix-002
+    title: Billing anniversaries drift after a short month
+    difficulty: medium
+    tags: [dates, edge-cases, billing]
+    prompt: |
+      Finance reports two problems with subscription renewals:
+
+      1. Subscriptions anchored on the 31st crash when the next month is shorter.
+      2. Some customers anchored at month end drift earlier every month - a
+         customer who signed up on 31 January is now billed on the 28th forever.
+
+      Here is the module:
+
+      {{file:tasks/swe-bug-fix-002/billing.py}}
+
+      Required behaviour:
+
+      - `add_months` clamps to the last day of the target month instead of raising
+        (31 Jan + 1 month = 28 Feb, or 29 Feb in a leap year), and works for
+        negative and multi-year offsets.
+      - `billing_schedule(anchor, periods)` returns `periods` dates measured from
+        the **original anchor**, so a 31 January anchor bills on 28 Feb, 31 Mar,
+        30 Apr, 31 May - it must not drift.
+
+      Return the complete fixed module in a single Python code block.
+    graders:
+      - type: python_exec
+        required: true
+        threshold: 1.0
+        config:
+          checker: tasks/swe-bug-fix-002/check.py
+          timeout_s: 60
+    reference: |
+      ```python
+      """Subscription billing dates."""
+
+      import calendar
+      from datetime import date
+
+
+      def add_months(anchor: date, months: int) -> date:
+          """Shift by whole months, clamping to the last valid day of the target month."""
+          month_index = anchor.month - 1 + months
+          year = anchor.year + month_index // 12
+          month = month_index % 12 + 1
+          last_day = calendar.monthrange(year, month)[1]
+          return date(year, month, min(anchor.day, last_day))
+
+
+      def billing_schedule(anchor: date, periods: int) -> list[date]:
+          """Return the next ``periods`` billing dates after ``anchor``.
+
+          Every date is measured from the original anchor, so clamping in a short
+          month does not pull later anniversaries earlier.
+          """
+          return [add_months(anchor, offset) for offset in range(1, periods + 1)]
+      ```

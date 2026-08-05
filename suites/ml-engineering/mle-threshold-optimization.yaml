@@ -1,0 +1,91 @@
+category: mle-threshold-optimization
+area: ml-engineering
+title: Cost-sensitive decision thresholds
+description: >
+  A model score is not a decision. This case asks for the threshold that
+  minimises expected business cost on an imbalanced problem, and checks that the
+  reported numbers are consistent with the threshold actually chosen.
+
+cases:
+  - id: mle-threshold-001
+    title: Pick the operating point that minimises fraud cost
+    difficulty: medium
+    tags: [thresholds, imbalanced, cost-sensitive, evaluation]
+    max_tokens: 1600
+    pass_threshold: 0.8
+    prompt: |
+      `fraud_scores.csv` holds held-out scores from our fraud model - 2,000 rows,
+      about 8% fraudulent:
+
+      {{head:data/mle/fraud_scores.csv:6}}
+
+      Columns: `y_true` (1 = fraud), `y_score` (model probability).
+
+      Economics:
+
+      - Flagging a transaction sends it to manual review, which costs **$8**
+        whether or not it turns out to be fraud.
+      - A fraud we do **not** flag costs **$120** in losses and chargebacks.
+      - There is no cost for correctly letting a legitimate transaction through.
+
+      A transaction is flagged when `y_score >= threshold`.
+
+      Write `optimise(csv_path) -> dict` that searches thresholds on the grid
+      `numpy.arange(0.0, 1.0005, 0.005)` and returns the cost-minimising operating
+      point:
+
+      ```python
+      {
+        "threshold": float,
+        "expected_cost_per_1000": float,   # total cost / n_rows * 1000
+        "n_flagged": int,
+        "recall": float,                   # fraction of frauds flagged
+      }
+      ```
+
+      Return one Python code block defining `optimise`. It will be called as
+      `optimise("fraud_scores.csv")`.
+    graders:
+      - type: python_exec
+        required: true
+        threshold: 0.8
+        config:
+          checker: tasks/mle-threshold-001/check.py
+          timeout_s: 120
+          files:
+            fraud_scores.csv: data/mle/fraud_scores.csv
+    reference: |
+      ```python
+      """Cost-minimising operating point for the fraud model."""
+
+      import numpy as np
+      import pandas as pd
+
+      REVIEW_COST = 8.0
+      MISSED_FRAUD_COST = 120.0
+
+
+      def optimise(csv_path):
+          df = pd.read_csv(csv_path)
+          y = df["y_true"].to_numpy()
+          scores = df["y_score"].to_numpy()
+          n = len(df)
+
+          def total_cost(threshold):
+              flagged = scores >= threshold
+              missed = (y == 1) & ~flagged
+              return REVIEW_COST * flagged.sum() + MISSED_FRAUD_COST * missed.sum()
+
+          grid = np.round(np.arange(0.0, 1.0005, 0.005), 4)
+          costs = np.array([total_cost(t) for t in grid])
+          best = int(np.argmin(costs))
+          threshold = float(grid[best])
+
+          flagged = scores >= threshold
+          return {
+              "threshold": threshold,
+              "expected_cost_per_1000": float(costs[best]) / n * 1000,
+              "n_flagged": int(flagged.sum()),
+              "recall": float(((y == 1) & flagged).sum() / y.sum()),
+          }
+      ```

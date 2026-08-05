@@ -1,0 +1,118 @@
+category: ai-inference-economics
+area: ai-engineering
+title: Inference capacity and unit economics
+description: >
+  The arithmetic that decides whether a feature ships: KV cache footprint, how
+  many concurrent requests actually fit on a GPU, how many GPUs the load needs,
+  and what a million output tokens costs. Every field is checked numerically.
+
+cases:
+  - id: ai-cost-001
+    title: Size a self-hosted serving deployment
+    difficulty: hard
+    tags: [inference, kv-cache, capacity-planning, unit-economics]
+    max_tokens: 2000
+    pass_threshold: 0.8
+    system: |
+      You are an inference platform engineer. Show your working briefly, then end
+      your reply with a single JSON object.
+    prompt: |
+      We are moving a workload off a hosted API onto our own GPUs. Size it.
+
+      **Model**
+      - 32B parameters, weights served in bf16 (2 bytes per parameter)
+      - 64 transformer layers
+      - grouped-query attention: 8 key/value heads, head dimension 128
+      - KV cache stored in fp16 (2 bytes per element), one K and one V entry per
+        layer per token
+
+      **Workload**
+      - every request uses the full 8,192-token context
+      - measured decode throughput is 40 output tokens/second per concurrent
+        request, at the concurrency the card supports
+      - demand is 1,200,000 output tokens per hour, steady
+
+      **Hardware**
+      - 80 GB per GPU
+      - reserve 2 GB per GPU for activations, fragmentation and the runtime
+      - $2.50 per GPU-hour
+
+      Use 1 GB = 1024 MB. Work out the KV cache cost per token, how many
+      concurrent requests fit on one GPU, how many GPUs the demand needs, and the
+      cost per million output tokens at that fleet size.
+
+      End your reply with exactly this JSON:
+
+      ```json
+      {
+        "kv_cache_mb_per_token": <float>,
+        "kv_cache_gb_per_request": <float>,
+        "weights_gb": <float>,
+        "max_concurrent_requests_per_gpu": <int>,
+        "gpus_needed": <int>,
+        "cost_per_million_output_tokens_usd": <float>
+      }
+      ```
+    graders:
+      - type: json_fields
+        required: true
+        threshold: 0.7
+        config:
+          fields:
+            - path: kv_cache_mb_per_token
+              match: numeric
+              value: 0.25
+              tol: 0.005
+              weight: 3.0
+            - path: kv_cache_gb_per_request
+              match: numeric
+              value: 2.0
+              tol: 0.02
+              weight: 3.0
+            - path: weights_gb
+              match: numeric
+              value: 64.0
+              tol: 0.5
+              weight: 1.0
+            - path: max_concurrent_requests_per_gpu
+              match: numeric
+              value: 7
+              tol: 0
+              weight: 4.0
+            - path: gpus_needed
+              match: numeric
+              value: 2
+              tol: 0
+              weight: 3.0
+            - path: cost_per_million_output_tokens_usd
+              match: numeric
+              value: 4.1667
+              rel_tol: 0.03
+              weight: 4.0
+    reference: |
+      Weights: 32e9 params x 2 bytes = 64 GB.
+
+      KV cache per token = 2 (K and V) x 64 layers x 8 KV heads x 128 head dim
+      x 2 bytes = 262,144 bytes = 0.25 MB.
+
+      Per request at 8,192 tokens: 8192 x 0.25 MB = 2,048 MB = 2 GB.
+
+      Budget per GPU: 80 - 64 (weights) - 2 (reserve) = 14 GB for KV cache,
+      so floor(14 / 2) = 7 concurrent requests.
+
+      Throughput per GPU: 7 x 40 = 280 output tokens/second.
+      Demand: 1,200,000 / 3,600 = 333.33 tokens/second, so ceil(333.33 / 280) = 2 GPUs.
+
+      Cost: 2 GPUs x $2.50/h = $5.00/h, serving 1.2M output tokens/h,
+      giving $5.00 / 1.2 = $4.17 per million output tokens.
+
+      ```json
+      {
+        "kv_cache_mb_per_token": 0.25,
+        "kv_cache_gb_per_request": 2.0,
+        "weights_gb": 64.0,
+        "max_concurrent_requests_per_gpu": 7,
+        "gpus_needed": 2,
+        "cost_per_million_output_tokens_usd": 4.1667
+      }
+      ```

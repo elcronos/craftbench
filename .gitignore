@@ -1,0 +1,28 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+*.egg-info/
+dist/
+build/
+
+# Harness state
+.cache/
+results/*.db
+results/runs/
+results/artifacts/
+results/*.html
+!results/.gitkeep
+
+# Generated datasets (rebuild with: craftbench data build)
+data/**/*.sqlite
+
+.DS_Store
+.ruff_cache/
+.pytest_cache/
+
+# Local scratch that must never end up in a plugin payload
+.deepeval/
+.deepeval-cache*
+.omc/

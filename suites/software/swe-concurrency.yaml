@@ -1,0 +1,100 @@
+category: swe-concurrency
+area: software
+title: Concurrency correctness
+description: >
+  Fix a synchronisation defect under real thread contention. The grader runs
+  twelve threads against the submission and reports a deadlock as a deadlock
+  rather than hanging, so lock-ordering mistakes surface deterministically.
+
+cases:
+  - id: swe-concurrency-001
+    title: Ledger deadlocks when two transfers cross
+    difficulty: hard
+    tags: [threads, deadlock, locking, invariants]
+    max_tokens: 2000
+    pass_threshold: 0.9
+    prompt: |
+      Our payments simulator hangs under load. It always recovers after a restart
+      and we cannot reproduce it single-threaded. A thread dump taken during the
+      hang shows several threads parked inside `transfer`.
+
+      {{file:tasks/swe-concurrency-001/ledger.py}}
+
+      Fix it. Requirements:
+
+      - concurrent transfers in any direction between any accounts must complete -
+        no deadlock, no livelock;
+      - money is conserved and no account goes negative, however many threads run;
+      - a transfer that would overdraw raises `InsufficientFunds` and leaves both
+        balances untouched;
+      - a non-positive amount still raises `ValueError`;
+      - `balance()` and `total()` keep working and stay consistent;
+      - keep the public API (`Ledger`, `balance`, `total`, `transfer`,
+        `InsufficientFunds`).
+
+      Explain nothing; return the complete fixed module in a single Python code block.
+    graders:
+      - type: python_exec
+        required: true
+        threshold: 0.95
+        config:
+          checker: tasks/swe-concurrency-001/check.py
+          timeout_s: 120
+    reference: |
+      ```python
+      """In-memory ledger used by the payments simulator."""
+
+      import threading
+
+
+      class InsufficientFunds(Exception):
+          pass
+
+
+      class Ledger:
+          """Thread-safe ledger.
+
+          The deadlock came from locking source then destination: two crossing
+          transfers each held the lock the other needed. Locks are now always taken
+          in a single global order (sorted account key), which makes a cycle
+          impossible while still allowing unrelated transfers to run in parallel.
+          """
+
+          def __init__(self, balances):
+              self._balances = dict(balances)
+              self._locks = {account: threading.Lock() for account in balances}
+
+          def _acquire(self, accounts):
+              return [self._locks[a] for a in sorted(set(accounts))]
+
+          def balance(self, account):
+              with self._locks[account]:
+                  return self._balances[account]
+
+          def total(self):
+              locks = self._acquire(self._locks)
+              for lock in locks:
+                  lock.acquire()
+              try:
+                  return sum(self._balances.values())
+              finally:
+                  for lock in reversed(locks):
+                      lock.release()
+
+          def transfer(self, src, dst, amount):
+              if amount <= 0:
+                  raise ValueError("amount must be positive")
+              if src == dst:
+                  return True
+
+              first, second = self._acquire((src, dst))
+              with first:
+                  with second:
+                      if self._balances[src] < amount:
+                          raise InsufficientFunds(
+                              f"{src} holds {self._balances[src]}, needs {amount}"
+                          )
+                      self._balances[src] -= amount
+                      self._balances[dst] += amount
+              return True
+      ```

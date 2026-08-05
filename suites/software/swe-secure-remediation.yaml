@@ -1,0 +1,102 @@
+category: swe-secure-remediation
+area: software
+title: Security remediation without regressions
+description: >
+  Close real vulnerabilities in code that has real users. Scored on both halves:
+  the exploits must stop working and the legitimate features must keep working, so
+  neither "refuse everything" nor "patch the obvious one" scores well.
+
+cases:
+  - id: swe-secure-001
+    title: Asset endpoints leak files and execute shell input
+    difficulty: hard
+    tags: [security, path-traversal, command-injection]
+    max_tokens: 2000
+    pass_threshold: 0.9
+    prompt: |
+      A pentest report landed against our docs-site asset endpoints. Both functions
+      take values straight from the request path and query string.
+
+      {{file:tasks/swe-secure-001/fileserve.py}}
+
+      Harden this module. It must still:
+
+      - serve any asset genuinely stored under `base_dir`, including nested ones;
+      - copy an asset to a new name inside `base_dir` via `export_asset`, returning
+        the destination path.
+
+      It must no longer:
+
+      - read or write anything outside `base_dir`, whether reached by `..`
+        segments, an absolute path, or a symlink stored inside the root;
+      - let any part of the request reach a shell.
+
+      Rejecting a malicious request by raising an exception is fine. Keep the
+      `read_asset(base_dir, relative_path)` and
+      `export_asset(base_dir, relative_path, out_name)` signatures.
+
+      Return the complete hardened module in a single Python code block.
+    graders:
+      - type: python_exec
+        required: true
+        threshold: 0.95
+        config:
+          checker: tasks/swe-secure-001/check.py
+          timeout_s: 90
+    reference: |
+      ```python
+      """Static asset endpoints for the docs site.
+
+      ``base_dir`` is the public asset root. ``relative_path`` and ``out_name`` come
+      straight from the HTTP request and are therefore untrusted.
+      """
+
+      import os
+      import shutil
+      from pathlib import Path
+
+
+      def _resolve_within(base_dir, relative_path):
+          """Resolve a request path and prove it stays inside the asset root.
+
+          ``Path.resolve()`` also expands symlinks, so a link stored inside the root
+          that points outside it is caught by the same containment check.
+          """
+          if relative_path is None:
+              raise ValueError("a path is required")
+          if os.path.isabs(str(relative_path)):
+              raise ValueError("absolute paths are not allowed")
+
+          base = Path(base_dir).resolve()
+          candidate = (base / str(relative_path)).resolve()
+          try:
+              candidate.relative_to(base)
+          except ValueError:
+              raise ValueError(f"path escapes the asset root: {relative_path!r}") from None
+          return candidate
+
+
+      def read_asset(base_dir, relative_path):
+          """Return the bytes of an asset stored under ``base_dir``."""
+          path = _resolve_within(base_dir, relative_path)
+          with open(path, "rb") as handle:
+              return handle.read()
+
+
+      def export_asset(base_dir, relative_path, out_name):
+          """Copy an asset to a new name inside ``base_dir``; return the new path.
+
+          The copy is done in-process: no shell is involved, so metacharacters in
+          ``out_name`` are just characters in a filename.
+          """
+          src = _resolve_within(base_dir, relative_path)
+
+          name = str(out_name)
+          separators = {os.sep, os.altsep or os.sep, "/"}
+          if not name or name in {".", ".."} or any(s in name for s in separators):
+              raise ValueError("out_name must be a bare filename")
+
+          dest = _resolve_within(base_dir, name)
+          shutil.copyfile(src, dest)
+          return str(dest)
+      ```

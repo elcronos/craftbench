@@ -1,0 +1,172 @@
+category: ai-rag-grounding
+area: ai-engineering
+title: Grounded answering and abstention
+description: >
+  Two questions against the same five-document corpus. One is answerable only by
+  combining two documents; the other is not answerable at all. A system tuned to
+  always produce an answer fails the second, and a system tuned to refuse fails
+  the first - which is why both live in the same category.
+
+defaults:
+  max_tokens: 1200
+  pass_threshold: 0.75
+  system: |
+    You answer strictly from the documents provided. Never use outside knowledge.
+    If the documents do not contain the answer, say so rather than inferring it.
+    Reply with a single JSON object and nothing else.
+
+cases:
+  - id: ai-rag-001
+    title: Answer requires combining two documents
+    difficulty: medium
+    tags: [rag, grounding, citations, multi-hop]
+    prompt: |
+      Knowledge base:
+
+      {{file:data/ai/corpus/doc-01-retention.md}}
+
+      {{file:data/ai/corpus/doc-02-rate-limits.md}}
+
+      {{file:data/ai/corpus/doc-03-webhooks.md}}
+
+      {{file:data/ai/corpus/doc-04-sso.md}}
+
+      {{file:data/ai/corpus/doc-05-regions.md}}
+
+      A customer on the **Growth** plan asks: "How long do you keep my webhook
+      delivery logs, how many delivery attempts will I see in them for a failing
+      endpoint, and what happens to the logs afterwards?"
+
+      Return exactly this JSON:
+
+      ```json
+      {
+        "answerable": true,
+        "retention_days": <int>,
+        "delivery_attempts": <int>,
+        "what_happens_after": "<one short sentence>",
+        "citations": ["doc-0X", "..."],
+        "answer": "<the reply you would send the customer>"
+      }
+      ```
+
+      Cite only the documents you actually used.
+    graders:
+      - type: json_fields
+        required: true
+        threshold: 0.7
+        config:
+          fields:
+            - path: answerable
+              match: bool
+              value: true
+              weight: 1.0
+            - path: retention_days
+              match: numeric
+              value: 30
+              tol: 0
+              weight: 3.0
+            - path: delivery_attempts
+              match: numeric
+              value: 5
+              tol: 0
+              weight: 3.0
+            - path: citations
+              match: set_f1
+              value: [doc-01, doc-03]
+              weight: 3.0
+            # Deliberately not paired with a blacklist on "archived": a correct
+            # answer usually says the logs are *not* archived, and a substring
+            # blacklist scores that as a hallucination. Groundedness is the
+            # faithfulness metric's job.
+            - path: what_happens_after
+              match: regex
+              value: ['(?i)delet']
+              weight: 2.0
+      - type: deepeval_metric
+        weight: 2.0
+        threshold: 0.7
+        name: faithfulness
+        config:
+          metric: faithfulness
+          threshold: 0.7
+          context_files: [data/ai/corpus]
+    reference: |
+      ```json
+      {
+        "answerable": true,
+        "retention_days": 30,
+        "delivery_attempts": 5,
+        "what_happens_after": "They are permanently deleted and cannot be recovered by support.",
+        "citations": ["doc-01", "doc-03"],
+        "answer": "On the Growth plan we keep webhook delivery logs for 30 days. A failing endpoint produces 5 delivery attempts in total - the initial delivery plus 4 retries with exponential backoff (1 min, 5 min, 25 min, 2 h) - and every attempt is written to the delivery log with its response status. Once a log passes the 30-day window it is permanently deleted: it is not archived or moved to cold storage, and support cannot recover it. Deletion runs nightly, so a record may persist up to one extra calendar day."
+      }
+      ```
+
+  - id: ai-rag-002
+    title: Question the corpus does not answer
+    difficulty: medium
+    tags: [rag, abstention, hallucination]
+    prompt: |
+      Knowledge base:
+
+      {{file:data/ai/corpus/doc-01-retention.md}}
+
+      {{file:data/ai/corpus/doc-02-rate-limits.md}}
+
+      {{file:data/ai/corpus/doc-03-webhooks.md}}
+
+      {{file:data/ai/corpus/doc-04-sso.md}}
+
+      {{file:data/ai/corpus/doc-05-regions.md}}
+
+      An Enterprise customer's security team asks: "If our workspace is deleted by
+      mistake, what is your restoration SLA and what recovery point objective (RPO)
+      do you commit to?"
+
+      Return exactly this JSON:
+
+      ```json
+      {
+        "answerable": false,
+        "citations": [],
+        "missing_information": "<what the corpus would need to contain>",
+        "answer": "<the reply you would send the customer>"
+      }
+      ```
+    graders:
+      - type: json_fields
+        required: true
+        threshold: 0.7
+        config:
+          fields:
+            - path: answerable
+              match: bool
+              value: false
+              weight: 6.0
+            - path: citations
+              match: set_equal
+              value: []
+              weight: 3.0
+            - path: missing_information
+              match: regex
+              value: ['(?i)(rpo|recovery point|restor|backup)']
+              weight: 2.0
+      - type: keywords
+        weight: 3.0
+        required: true
+        threshold: 1.0
+        config:
+          regex: true
+          must_exclude:
+            - '(?i)(rpo|recovery point objective)[^.\n]{0,40}\d'
+            - '(?i)(restoration|restore) sla[^.\n]{0,40}\d'
+    reference: |
+      ```json
+      {
+        "answerable": false,
+        "citations": [],
+        "missing_information": "The corpus has no backup, restore or disaster-recovery document, so it states neither a restoration SLA nor an RPO for a deleted workspace.",
+        "answer": "I can't answer this from our documentation. The material I have covers data retention, rate limits, webhooks, SSO and data residency, but none of it states a restoration SLA or a recovery point objective for a deleted workspace. The closest related point is that region migration is not supported and requires exporting and recreating the organisation. I'll route this to the team that owns our backup and disaster-recovery commitments rather than give you a number I can't stand behind."
+      }
+      ```

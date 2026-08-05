@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "craftbench",
+  "displayName": "CraftBench",
+  "version": "0.1.0",
+  "description": "Benchmark any model on real software, data science, ML and AI engineering work. 20 eval categories, deterministic grading, ~$1.60 per full sweep.",
+  "keywords": ["evals", "benchmarks", "llm-evaluation", "deepeval", "model-comparison"],
+  "author": {
+    "name": "Camilo",
+    "url": "https://github.com/elcronos"
+  },
+  "license": "MIT"
+}

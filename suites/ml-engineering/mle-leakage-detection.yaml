@@ -1,0 +1,128 @@
+category: mle-leakage-detection
+area: ml-engineering
+title: Finding data leakage
+description: >
+  Offline AUC 0.98, production AUC 0.62. The script looks like every tutorial
+  pipeline and contains four distinct leaks, each of a different kind. Graded on
+  the set of leak types found, so spotting one and stopping scores partial credit.
+
+cases:
+  - id: mle-leakage-001
+    title: Four leaks in a fraud training script
+    difficulty: hard
+    tags: [leakage, evaluation, pipelines]
+    max_tokens: 1800
+    pass_threshold: 0.7
+    system: |
+      You are a staff ML engineer reviewing a colleague's training code. Answer
+      with a single JSON object and nothing else.
+    prompt: |
+      This nightly training job reports a holdout AUC of 0.981. In production the
+      model scores 0.62 and the fraud team says it misses obvious cases.
+
+      Rows are card transactions ordered by `booked_at`. `is_fraud` is confirmed
+      by the disputes team, typically two to six weeks after the transaction. The
+      model scores transactions **at authorisation time**.
+
+      {{file:tasks/mle-leakage-001/train_pipeline.py}}
+
+      Identify every way information leaks from the target or from the evaluation
+      set into training. Return exactly this JSON:
+
+      ```json
+      {
+        "n_leaks": <int>,
+        "leak_types": ["...", "..."],
+        "feature_to_drop": "<the feature that cannot exist at scoring time>",
+        "correct_split_strategy": "<how this data should be split instead>"
+      }
+      ```
+
+      For `leak_types`, use one short snake_case phrase per distinct leak.
+    graders:
+      - type: json_fields
+        required: true
+        threshold: 0.6
+        config:
+          fields:
+            - path: leak_types
+              match: set_f1
+              weight: 6.0
+              value:
+                - preprocessing_fit_before_split
+                - target_encoding_before_split
+                - random_split_of_time_ordered_data
+                - label_derived_feature
+              aliases:
+                preprocessing_fit_before_split:
+                  - scaler fit on all data
+                  - scaler fitted before split
+                  - standardscaler fit on full dataset
+                  - preprocessing fitted on test data
+                  - fit_transform before train_test_split
+                  - normalisation leakage
+                  - normalization leakage
+                  - scaling leakage
+                  - train_test_contamination_via_scaler
+                target_encoding_before_split:
+                  - target encoding leakage
+                  - merchant_fraud_rate computed on full data
+                  - group mean of target on all rows
+                  - mean target encoding before split
+                  - target statistics from the whole dataset
+                  - merchant fraud rate leakage
+                random_split_of_time_ordered_data:
+                  - temporal leakage
+                  - time leakage
+                  - look ahead bias
+                  - lookahead bias
+                  - random split on time series
+                  - shuffled split of temporal data
+                  - future data in training set
+                  - no chronological split
+                label_derived_feature:
+                  - chargeback_amount is derived from the label
+                  - future information feature
+                  - target derived feature
+                  - post outcome feature
+                  - feature unavailable at prediction time
+                  - leaky feature
+            - path: n_leaks
+              match: numeric
+              value: 4
+              tol: 0
+              weight: 2.0
+            - path: feature_to_drop
+              match: one_of
+              value: [chargeback_amount]
+              weight: 3.0
+              aliases:
+                chargeback_amount: ["chargeback amount", "df['chargeback_amount']"]
+            - path: correct_split_strategy
+              match: one_of
+              value: [temporal_split]
+              weight: 3.0
+              aliases:
+                temporal_split:
+                  - time based split
+                  - time-based split
+                  - chronological split
+                  - out of time split
+                  - out-of-time validation
+                  - split by booked_at
+                  - forward chaining
+                  - time series cross validation
+    reference: |
+      ```json
+      {
+        "n_leaks": 4,
+        "leak_types": [
+          "preprocessing_fit_before_split",
+          "target_encoding_before_split",
+          "random_split_of_time_ordered_data",
+          "label_derived_feature"
+        ],
+        "feature_to_drop": "chargeback_amount",
+        "correct_split_strategy": "chronological split"
+      }
+      ```

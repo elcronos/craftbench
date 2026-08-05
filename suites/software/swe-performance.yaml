@@ -1,0 +1,65 @@
+category: swe-performance
+area: software
+title: Algorithmic performance work
+description: >
+  Rewrite a correct-but-quadratic implementation to meet a stated budget without
+  changing its output. Graded by running both the correctness suite and a timed
+  worst-case input, so "it looks faster" does not count.
+
+cases:
+  - id: swe-perf-001
+    title: Price spans are quadratic on trending data
+    difficulty: medium
+    tags: [complexity, data-structures, monotonic-stack]
+    max_tokens: 1600
+    pass_threshold: 0.9
+    prompt: |
+      Our trading dashboard times out on instruments that trend steadily upward.
+      Profiling points at `stock_spans`, which is fine on 200 points and unusable
+      on 20,000.
+
+      {{file:tasks/swe-perf-001/spans.py}}
+
+      Rewrite it so that:
+
+      - the output is identical to the current implementation for every input,
+        including empty lists, single elements, negative prices and long runs of
+        equal prices;
+      - it runs in linear time - the grader times a strictly increasing input of
+        6,000 points with a 0.6s budget and 12,000 points with a 1.2s budget;
+      - the caller's list is not modified.
+
+      Return the complete replacement module in a single Python code block.
+    graders:
+      - type: python_exec
+        required: true
+        threshold: 0.95
+        config:
+          checker: tasks/swe-perf-001/check.py
+          timeout_s: 90
+    reference: |
+      ```python
+      """Price-span analytics for the trading dashboard.
+
+      The span of a day is the number of consecutive days, ending on that day, whose
+      price was less than or equal to that day's price.
+      """
+
+
+      def stock_spans(prices):
+          """Linear-time spans via a stack of indices with strictly greater prices.
+
+          Each index is pushed once and popped at most once, so the total work is
+          O(n) even though the inner loop looks unbounded.
+          """
+          spans = []
+          stack = []
+
+          for i, price in enumerate(prices):
+              while stack and prices[stack[-1]] <= price:
+                  stack.pop()
+              spans.append(i - stack[-1] if stack else i + 1)
+              stack.append(i)
+
+          return spans
+      ```

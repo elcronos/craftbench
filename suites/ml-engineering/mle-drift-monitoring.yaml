@@ -1,0 +1,107 @@
+category: mle-drift-monitoring
+area: ml-engineering
+title: Drift detection and response policy
+description: >
+  Compute PSI the way the runbook specifies, then apply the escalation policy.
+  Two of the four features sit close to a policy boundary, so an approximate
+  implementation lands on the wrong action.
+
+cases:
+  - id: mle-drift-001
+    title: PSI report and retraining decision
+    difficulty: medium
+    tags: [monitoring, drift, psi, operations]
+    max_tokens: 1800
+    pass_threshold: 0.8
+    prompt: |
+      Our runbook monitors feature drift with the Population Stability Index.
+      `drift_reference.csv` is the training distribution and
+      `drift_production.csv` is last week's traffic. Both have 3,000 rows and the
+      same four numeric columns:
+
+      {{head:data/mle/drift_reference.csv:4}}
+
+      Compute PSI exactly as the runbook specifies:
+
+      1. Cut the **reference** column into 10 bins at its deciles
+         (`numpy.quantile(reference, numpy.linspace(0, 1, 11))`).
+      2. Replace the outermost edges with `-inf` and `+inf` so production values
+         outside the reference range still fall in a bin.
+      3. Take the proportion of each population in each bin, clipping any
+         proportion below `1e-6` up to `1e-6` so the logarithm stays finite.
+      4. `PSI = sum((prod_share - ref_share) * ln(prod_share / ref_share))`.
+
+      Then apply the escalation policy to each feature:
+
+      | PSI            | action      |
+      |----------------|-------------|
+      | `> 0.25`       | `retrain`   |
+      | `>= 0.1`       | `monitor`   |
+      | `< 0.1`        | `no_action` |
+
+      Write `monitor(reference_path, production_path) -> dict` returning:
+
+      ```python
+      {
+        "psi":     {"session_minutes": float, ...},   # one entry per column
+        "actions": {"session_minutes": "retrain", ...},
+      }
+      ```
+
+      Return one Python code block defining `monitor`. It will be called as
+      `monitor("drift_reference.csv", "drift_production.csv")`.
+    graders:
+      - type: python_exec
+        required: true
+        threshold: 0.8
+        config:
+          checker: tasks/mle-drift-001/check.py
+          timeout_s: 120
+          files:
+            drift_reference.csv: data/mle/drift_reference.csv
+            drift_production.csv: data/mle/drift_production.csv
+    reference: |
+      ```python
+      """PSI drift report with the runbook's escalation policy."""
+
+      import numpy as np
+      import pandas as pd
+
+      BINS = 10
+      EPSILON = 1e-6
+
+
+      def population_stability_index(reference, production, bins=BINS):
+          edges = np.quantile(reference, np.linspace(0, 1, bins + 1))
+          # Open the outer bins so production values outside the reference range
+          # are counted rather than dropped.
+          edges[0], edges[-1] = -np.inf, np.inf
+
+          ref_share = np.histogram(reference, bins=edges)[0] / len(reference)
+          prod_share = np.histogram(production, bins=edges)[0] / len(production)
+          ref_share = np.clip(ref_share, EPSILON, None)
+          prod_share = np.clip(prod_share, EPSILON, None)
+
+          return float(((prod_share - ref_share) * np.log(prod_share / ref_share)).sum())
+
+
+      def action_for(psi):
+          if psi > 0.25:
+              return "retrain"
+          if psi >= 0.1:
+              return "monitor"
+          return "no_action"
+
+
+      def monitor(reference_path, production_path):
+          reference = pd.read_csv(reference_path)
+          production = pd.read_csv(production_path)
+
+          psi = {
+              column: population_stability_index(
+                  reference[column].to_numpy(), production[column].to_numpy()
+              )
+              for column in reference.columns
+          }
+          return {"psi": psi, "actions": {c: action_for(v) for c, v in psi.items()}}
+      ```

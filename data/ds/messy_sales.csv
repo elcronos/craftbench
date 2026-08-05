@@ -1,0 +1,153 @@
+order_ref,order_date,customer,region,qty,unit_price,currency,status
+SO-4088,"April 01, 2026",Harborlight,south,1,$20.96,USD,SHIPPED
+SO-4125,21/04/2026,Harborlight,north,7,"52,31",EUR,Shipped
+SO-4045,2026-03-09,Blue Kettle,east,23,$81.88,USD,SHIPPED
+SO-4011,"March 15, 2026",Tin Pot Co,  North,9,"86,56",EUR,shipped
+SO-4052,2026-03-29,Blue Kettle,north,6,$56.70,USD,Pending
+SO-4139,"April 17, 2026",Northwind Cafe,South ,-24,48.34,USD,Pending
+SO-4114,10/04/2026,Blue Kettle,  North,17,,GBP,pending
+SO-4066,"March 29, 2026",Blue Kettle,  North,3,"71,60",EUR,Pending
+SO-4037,"March 10, 2026",Tin Pot Co,west,7,$87.29,USD,pending
+SO-4125,21/04/2026,Harborlight,north,7,"52,31",EUR,Shipped
+SO-4138,2026-03-30,Tin Pot Co,west,11,53.94,USD,pending
+SO-4041,17/03/2026,Tin Pot Co, West,23,$82.88,USD,pending
+SO-4090,"March 29, 2026",Tin Pot Co,EAST,12,$25.78,USD,pending
+SO-4060,2026-04-23,Tin Pot Co,South ,15,59.14,GBP,Shipped
+SO-4024,2026-03-20,Harborlight,east,4,,EUR,SHIPPED
+SO-4085,"March 16, 2026",Tin Pot Co,EAST,23,"46,11",EUR,SHIPPED
+SO-4084,"March 03, 2026",Harborlight,South ,22,50.88,GBP,pending
+SO-4086,30/03/2026,Harborlight,east,12,79.34,USD,Pending
+SO-4111,2026-04-04,Blue Kettle  ,north,2,23.59,USD,Pending
+SO-4128,08/04/2026,Tin Pot Co, West,10,69.36,EUR,SHIPPED
+SO-4065,"April 16, 2026",Tin Pot Co,South ,17,$66.55,USD,shipped
+SO-4131,"April 18, 2026",Northwind Cafe,South ,-8,$70.10,USD,Pending
+SO-4044,"March 01, 2026",Northwind Cafe,south,20,85.36,USD,Pending
+SO-4028,04/03/2026,Tin Pot Co,east,1,58.78,USD,Shipped
+SO-4032,"April 21, 2026",Tin Pot Co,  North,11,$42.03,USD,Pending
+SO-4040,2026-04-16,Northwind Cafe,north,18,19.99,USD,SHIPPED
+SO-4070,"March 02, 2026",Acme Roasters,South ,10,69.47,USD,SHIPPED
+SO-4107,"March 26, 2026",Acme Roasters,  North,-10,,USD,Shipped
+SO-4105,"April 18, 2026",Tin Pot Co,west,21,47.39,EUR,shipped
+SO-4072,"April 11, 2026",Blue Kettle,north,1,7.91,GBP,Shipped
+SO-4116,2026-04-20,Northwind Cafe,south,23,26.91,USD,pending
+SO-4046,2026-04-02,Tin Pot Co,South ,5,58.46,USD,Shipped
+SO-4109,17/03/2026,Blue Kettle, West,17,"53,21",EUR,pending
+SO-4049,2026-04-26,Northwind Cafe,west,6,32.61,EUR,Pending
+SO-4022,29/04/2026,Harborlight,EAST,19,5.30,GBP,pending
+SO-4137,29/03/2026,Tin Pot Co,EAST,5,$48.23,USD,Shipped
+SO-4102,2026-04-13,Harborlight,north,22,7.54,EUR,SHIPPED
+SO-4120,2026-04-29,Acme Roasters,north,22,"18,07",EUR,pending
+SO-4036,28/03/2026,Tin Pot Co,east,-1,"57,84",EUR,Pending
+SO-4005,18/04/2026,Blue Kettle,NORTH,14,"54,52",EUR,shipped
+SO-4017,"April 07, 2026",Acme Roasters,NORTH,14,73.09,USD,Shipped
+SO-4101,26/03/2026,Blue Kettle,south,2,14.07,USD,Pending
+SO-4119,28/03/2026,Northwind Cafe,east,12,"16,33",EUR,SHIPPED
+SO-4080,29/03/2026,Acme Roasters,east,8,42.11,USD,shipped
+SO-4134,"March 03, 2026",Acme Roasters,west,22,55.81,USD,pending
+SO-4124,"March 05, 2026",Blue Kettle,east,17,35.07,USD,SHIPPED
+SO-4062,02/04/2026,Blue Kettle,NORTH,22,42.34,USD,SHIPPED
+SO-4051,2026-03-01,Harborlight, West,3,82.70,USD,Pending
+SO-4062,02/04/2026,Blue Kettle  ,NORTH,22,42.34,USD,SHIPPED
+SO-4117,"March 05, 2026",Tin Pot Co,west,20,$56.59,USD,shipped
+SO-4074,23/04/2026,Tin Pot Co,west,5,5.93,EUR,Shipped
+SO-4029,2026-04-22,Tin Pot Co, West,6,$43.04,USD,SHIPPED
+SO-4003,2026-03-03,Acme Roasters,south,-22,15.35,USD,shipped
+SO-4039,"April 13, 2026",Acme Roasters,NORTH,22,"56,44",EUR,Shipped
+SO-4082,"March 21, 2026",Blue Kettle,  North,14,45.82,EUR,pending
+SO-4013,14/04/2026,Tin Pot Co,NORTH,-22,6.21,GBP,shipped
+SO-4100,15/03/2026,Northwind Cafe,east,-7,$30.12,USD,pending
+SO-4076,2026-03-08,Harborlight,EAST,1,26.90,GBP,pending
+SO-4063,2026-03-06,Harborlight, West,22,37.30,USD,Pending
+SO-4054,02/04/2026,Acme Roasters,west,14,$82.44,USD,Shipped
+SO-4077,"March 08, 2026",Northwind Cafe,west,15,52.29,USD,Shipped
+SO-4026,01/04/2026,Blue Kettle,South ,20,42.92,GBP,pending
+SO-4008,"April 04, 2026",Harborlight,south,20,$29.28,USD,SHIPPED
+SO-4043,"March 05, 2026",Harborlight,north,7,41.55,USD,pending
+SO-4094,2026-04-23,Northwind Cafe,north,24,65.45,GBP,Pending
+SO-4115,"April 27, 2026",Acme Roasters,  North,10,80.44,GBP,shipped
+SO-4098,2026-03-05,Harborlight,EAST,8,$71.08,USD,pending
+SO-4059,"March 02, 2026",Tin Pot Co,east,11,64.50,USD,pending
+SO-4015,2026-03-12,Blue Kettle, West,19,$74.85,USD,shipped
+SO-4053,09/04/2026,Blue Kettle, West,23,"28,53",EUR,shipped
+SO-4020,"March 12, 2026",Harborlight,east,4,68.51,USD,pending
+SO-4014,29/04/2026,Northwind Cafe,South ,4,9.10,EUR,pending
+SO-4079,2026-03-11,Harborlight,NORTH,20,$56.01,USD,Pending
+SO-4121,"March 22, 2026",Blue Kettle,NORTH,-9,,GBP,SHIPPED
+SO-4012,"March 19, 2026",Harborlight,west,17,"66,55",EUR,Pending
+SO-4129,2026-03-25,Harborlight,South ,4,10.35,USD,Pending
+SO-4047,"April 16, 2026",Blue Kettle,South ,24,37.75,USD,pending
+SO-4058,11/04/2026,Blue Kettle, West,15,$42.42,USD,pending
+SO-4042,"March 03, 2026",Northwind Cafe  ,south,1,$37.00,USD,Pending
+SO-4095,10/04/2026,Tin Pot Co,west,20,"9,71",EUR,shipped
+SO-4097,06/04/2026,Blue Kettle,east,15,57.51,USD,Pending
+SO-4018,14/03/2026,Acme Roasters,South ,2,$55.41,USD,Shipped
+SO-4050,2026-04-01,Tin Pot Co,east,16,76.61,USD,SHIPPED
+SO-4002,"March 02, 2026",Blue Kettle,west,10,$44.41,USD,Shipped
+SO-4111,2026-04-04,Blue Kettle,north,2,23.59,USD,Pending
+SO-4081,2026-04-06,Northwind Cafe,east,10,87.73,GBP,Shipped
+SO-4126,2026-04-03,Acme Roasters,EAST,14,11.60,EUR,shipped
+SO-4057,2026-03-18,Acme Roasters,west,11,,EUR,shipped
+SO-4030,"April 27, 2026",Acme Roasters,NORTH,10,"40,59",EUR,Shipped
+SO-4033,"March 01, 2026",Tin Pot Co,east,8,$20.78,USD,Shipped
+SO-4122,"April 22, 2026",Acme Roasters,South ,1,$16.43,USD,Pending
+SO-4123,26/03/2026,Acme Roasters,NORTH,22,4.52,USD,shipped
+SO-4027,2026-03-10,Northwind Cafe,EAST,24,10.60,USD,pending
+SO-4133,"March 16, 2026",Tin Pot Co,south,4,$53.44,USD,Pending
+SO-4091,"March 03, 2026",Blue Kettle, West,4,12.63,USD,shipped
+SO-4118,15/03/2026,Acme Roasters,  North,20,40.65,USD,Shipped
+SO-4104,2026-04-09,Harborlight,South ,7,78.22,USD,shipped
+SO-4021,"April 18, 2026",Tin Pot Co,west,15,60.52,GBP,Shipped
+SO-4096,2026-03-09,Acme Roasters, West,3,81.48,GBP,Pending
+SO-4108,2026-03-26,Acme Roasters,NORTH,6,20.01,USD,pending
+SO-4106,27/03/2026,Harborlight, West,10,$68.99,USD,Shipped
+SO-4007,"April 12, 2026",Northwind Cafe,South ,16,N/A,EUR,pending
+SO-4061,"April 01, 2026",Blue Kettle,EAST,15,47.07,USD,SHIPPED
+SO-4113,08/03/2026,Blue Kettle,north,-20,88.01,USD,shipped
+SO-4035,"April 25, 2026",Tin Pot Co,  North,8,N/A,USD,Pending
+SO-4010,"March 23, 2026",Blue Kettle, West,8,$69.47,USD,SHIPPED
+SO-4056,"April 19, 2026",Tin Pot Co,east,-16,"72,75",EUR,SHIPPED
+SO-4071,"April 20, 2026",Harborlight,  North,18,"26,91",EUR,Shipped
+SO-4080,29/03/2026,Acme Roasters,east,8,42.11,USD,shipped
+SO-4132,"March 05, 2026",Blue Kettle,South ,12,$86.18,USD,shipped
+SO-4093,2026-04-03,Blue Kettle,west,14,59.14,GBP,pending
+SO-4031,2026-03-07,Northwind Cafe,west,4,"73,39",EUR,pending
+SO-4016,"April 12, 2026",Acme Roasters,north,8,79.63,USD,shipped
+SO-4064,"April 05, 2026",Tin Pot Co,NORTH,19,10.67,GBP,shipped
+SO-4001,2026-04-20,Harborlight, West,7,68.45,USD,pending
+SO-4048,25/04/2026,Acme Roasters,east,19,$7.99,USD,shipped
+SO-4083,2026-04-28,Blue Kettle,South ,23,89.39,USD,pending
+SO-4087,21/03/2026,Northwind Cafe  ,east,19,$70.70,USD,pending
+SO-4064,"April 05, 2026",Tin Pot Co,NORTH,19,10.67,GBP,shipped
+SO-4099,"April 24, 2026",Acme Roasters,west,20,"17,20",EUR,Pending
+SO-4087,21/03/2026,Northwind Cafe,east,19,$70.70,USD,pending
+SO-4009,15/04/2026,Acme Roasters,west,21,38.43,GBP,Shipped
+SO-4138,2026-03-30,Tin Pot Co  ,west,11,53.94,USD,pending
+SO-4004,"March 12, 2026",Northwind Cafe,east,16,76.62,EUR,SHIPPED
+SO-4038,21/03/2026,Blue Kettle,NORTH,14,67.31,USD,Pending
+SO-4078,28/03/2026,Blue Kettle,south,16,,USD,Shipped
+SO-4073,"April 02, 2026",Harborlight,east,11,"7,41",EUR,shipped
+SO-4130,"April 18, 2026",Tin Pot Co,South ,5,41.79,EUR,shipped
+SO-4034,24/04/2026,Blue Kettle,west,14,47.15,EUR,Shipped
+SO-4112,2026-03-27,Acme Roasters,NORTH,1,41.81,USD,Shipped
+SO-4056,"April 19, 2026",Tin Pot Co,east,-16,"72,75",EUR,SHIPPED
+SO-4069,"March 10, 2026",Harborlight,EAST,1,55.68,EUR,Pending
+SO-4044,"March 01, 2026",Northwind Cafe,south,20,85.36,USD,Pending
+SO-4019,"March 24, 2026",Blue Kettle,south,21,$80.47,USD,pending
+SO-4006,21/03/2026,Acme Roasters,South ,15,84.49,USD,SHIPPED
+SO-4055,2026-03-10,Tin Pot Co,west,4,35.18,USD,Pending
+SO-4075,2026-03-28,Acme Roasters,east,1,$10.31,USD,pending
+SO-4000,2026-03-23,Northwind Cafe,  North,11,$49.90,USD,Shipped
+SO-4135,07/03/2026,Tin Pot Co,NORTH,3,$79.61,USD,Pending
+SO-4127,"April 05, 2026",Harborlight,west,21,"6,11",EUR,Shipped
+SO-4068,"March 01, 2026",Tin Pot Co,north,23,"75,56",EUR,shipped
+SO-4136,2026-04-14,Acme Roasters,east,2,$63.82,USD,Pending
+SO-4042,"March 03, 2026",Northwind Cafe,south,1,$37.00,USD,Pending
+SO-4110,"March 18, 2026",Northwind Cafe,north,20,67.95,USD,Pending
+SO-4089,"March 02, 2026",Northwind Cafe,South ,11,74.16,USD,shipped
+SO-4072,"April 11, 2026",Blue Kettle,north,1,7.91,GBP,Shipped
+SO-4023,2026-04-21,Acme Roasters,west,13,72.33,EUR,pending
+SO-4013,14/04/2026,Tin Pot Co  ,NORTH,-22,6.21,GBP,shipped
+SO-4092,17/03/2026,Harborlight,south,2,61.73,USD,Shipped
+SO-4103,"March 07, 2026",Blue Kettle, West,4,82.23,USD,SHIPPED
+SO-4067,11/04/2026,Blue Kettle,  North,3,$19.20,USD,shipped
+SO-4025,2026-03-30,Blue Kettle,EAST,2,58.99,USD,Shipped

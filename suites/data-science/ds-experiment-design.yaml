@@ -1,0 +1,115 @@
+category: ds-experiment-design
+area: data-science
+title: Designing an online experiment
+description: >
+  Sizing, runtime and the three traps that cost real teams real money: stopping
+  the moment a test goes significant, running too short to survive novelty and
+  day-of-week effects, and ignoring free variance reduction.
+
+cases:
+  - id: ds-experiment-001
+    title: Size and schedule a checkout A/B test
+    difficulty: medium
+    tags: [ab-testing, power-analysis, peeking, cuped]
+    max_tokens: 1600
+    pass_threshold: 0.8
+    system: |
+      You are a senior experimentation analyst. Answer with a single JSON object
+      and nothing else.
+    prompt: |
+      We want to test a new checkout flow.
+
+      - Current checkout conversion rate: **11.4%**, stable for months.
+      - We want to detect a **5% relative** improvement (11.4% -> 11.97%).
+      - Two-sided test, alpha = 0.05, power = 0.80, traffic split 50/50.
+      - Eligible traffic: **12,000 visitors per day**, spread unevenly across the
+        week - weekends convert noticeably worse than weekdays.
+      - The PM wants to "check the dashboard each morning and ship as soon as it
+        goes green", and suggests running Tuesday to Wednesday to move fast.
+      - We log each user's pre-experiment 28-day conversion history.
+
+      Return exactly this JSON:
+
+      ```json
+      {
+        "sample_size_per_arm": <int>,
+        "total_runtime_days": <int>,
+        "stop_early_when_significant": <true|false>,
+        "peeking_control": "<the standard method that makes repeated looks valid>",
+        "variance_reduction_method": "<the standard technique that uses pre-period data>",
+        "main_risk_of_a_two_day_test": "<the dominant threat to validity>"
+      }
+      ```
+
+      For `total_runtime_days`, round up to a whole number of weeks so every day
+      of the week is represented equally.
+    graders:
+      - type: json_fields
+        required: true
+        threshold: 0.7
+        config:
+          fields:
+            - path: sample_size_per_arm
+              match: numeric
+              value: 49856
+              rel_tol: 0.12
+              weight: 3.0
+            - path: total_runtime_days
+              match: one_of
+              value: [14]
+              weight: 2.0
+            - path: stop_early_when_significant
+              match: bool
+              value: false
+              weight: 2.0
+            - path: peeking_control
+              match: one_of
+              value: [sequential_testing]
+              weight: 2.0
+              aliases:
+                sequential_testing:
+                  - alpha spending
+                  - alpha-spending
+                  - group sequential testing
+                  - group sequential
+                  - sequential test
+                  - always valid inference
+                  - always-valid p-values
+                  - obrien-fleming
+                  - o'brien-fleming
+                  - msprt
+                  - mixture sequential probability ratio test
+            - path: variance_reduction_method
+              match: one_of
+              value: [cuped]
+              weight: 2.0
+              aliases:
+                cuped:
+                  - controlled experiment using pre-experiment data
+                  - covariate adjustment
+                  - regression adjustment
+                  - pre-experiment covariate adjustment
+                  - control variates
+            - path: main_risk_of_a_two_day_test
+              match: one_of
+              value: [day_of_week_effects]
+              weight: 2.0
+              aliases:
+                day_of_week_effects:
+                  - day of week effect
+                  - weekly seasonality
+                  - day-of-week bias
+                  - unrepresentative weekday traffic
+                  - novelty effect
+                  - novelty and day-of-week effects
+    reference: |
+      ```json
+      {
+        "sample_size_per_arm": 49856,
+        "total_runtime_days": 14,
+        "stop_early_when_significant": false,
+        "peeking_control": "alpha spending",
+        "variance_reduction_method": "CUPED",
+        "main_risk_of_a_two_day_test": "day of week effects"
+      }
+      ```

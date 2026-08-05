@@ -1,0 +1,104 @@
+category: ds-statistical-inference
+area: data-science
+title: Choosing and applying the right test
+description: >
+  Twelve paired endpoints, most of them null, most of them skewed. The naive
+  route - a paired t-test on everything, no multiplicity control - reports one
+  more "finding" than survives correction, and one of the four uncorrected hits
+  has no effect in the data at all.
+
+cases:
+  - id: ds-stats-001
+    title: Paired endpoints with skew and twelve comparisons
+    difficulty: hard
+    tags: [statistics, multiple-comparisons, nonparametric, fdr]
+    max_tokens: 2000
+    pass_threshold: 0.8
+    prompt: |
+      `trial_measurements.csv` holds paired pre/post readings from a 40-subject
+      study across 12 endpoints (480 rows):
+
+      {{head:data/ds/trial_measurements.csv:6}}
+
+      Columns: `subject_id`, `endpoint` (E01..E12), `pre`, `post`.
+
+      Analyse every endpoint using exactly this procedure:
+
+      1. For each endpoint, test the **paired differences** (`post - pre`) for
+         normality with Shapiro-Wilk at alpha = 0.05.
+      2. Where the differences are normal (p >= 0.05), use a paired t-test.
+         Where they are not, use a Wilcoxon signed-rank test. Both are two-sided.
+      3. Control the false discovery rate across all 12 p-values with
+         Benjamini-Hochberg at q = 0.05.
+
+      Write `analyse(csv_path) -> dict` returning exactly these keys:
+
+      ```python
+      {
+        "tests": {"E01": "wilcoxon", ...},   # the test used for each endpoint
+        "n_normal": int,                     # endpoints where differences were normal
+        "n_nonnormal": int,
+        "n_significant_uncorrected": int,    # raw p < 0.05, before BH
+        "significant_endpoints": [...],      # endpoints surviving BH at q = 0.05
+      }
+      ```
+
+      Return one Python code block defining `analyse`. It will be called as
+      `analyse("trial_measurements.csv")`. `scipy`, `numpy` and `pandas` are
+      available.
+    graders:
+      - type: python_exec
+        required: true
+        threshold: 0.7
+        config:
+          checker: tasks/ds-stats-001/check.py
+          timeout_s: 120
+          files:
+            trial_measurements.csv: data/ds/trial_measurements.csv
+    reference: |
+      ```python
+      """Paired analysis with normality-gated test choice and BH correction."""
+
+      import numpy as np
+      import pandas as pd
+      from scipy import stats
+
+
+      def _benjamini_hochberg(pvalues):
+          """Return BH-adjusted p-values (step-up, enforced monotone)."""
+          p = np.asarray(pvalues, dtype=float)
+          m = len(p)
+          order = np.argsort(p)
+          ranked = p[order] * m / (np.arange(m) + 1)
+          monotone = np.minimum.accumulate(ranked[::-1])[::-1]
+          adjusted = np.empty(m)
+          adjusted[order] = np.minimum(monotone, 1.0)
+          return adjusted
+
+
+      def analyse(csv_path):
+          df = pd.read_csv(csv_path)
+
+          rows = []
+          for endpoint, group in df.groupby("endpoint"):
+              differences = group["post"] - group["pre"]
+              is_normal = stats.shapiro(differences).pvalue >= 0.05
+              p = (stats.ttest_rel(group["post"], group["pre"]).pvalue if is_normal
+                   else stats.wilcoxon(group["post"], group["pre"]).pvalue)
+              rows.append({
+                  "endpoint": endpoint,
+                  "test": "paired_t" if is_normal else "wilcoxon",
+                  "p": float(p),
+              })
+
+          res = pd.DataFrame(rows).sort_values("endpoint").reset_index(drop=True)
+          res["q"] = _benjamini_hochberg(res["p"].to_numpy())
+
+          return {
+              "tests": dict(zip(res["endpoint"], res["test"])),
+              "n_normal": int((res["test"] == "paired_t").sum()),
+              "n_nonnormal": int((res["test"] == "wilcoxon").sum()),
+              "n_significant_uncorrected": int((res["p"] < 0.05).sum()),
+              "significant_endpoints": sorted(res.loc[res["q"] < 0.05, "endpoint"].tolist()),
+          }
+      ```

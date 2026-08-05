@@ -1,0 +1,134 @@
+category: ai-structured-extraction
+area: ai-engineering
+title: Structured extraction from unstructured documents
+description: >
+  Three invoices, three layouts, three currencies, one target schema. Scored with
+  field-level F1 rather than all-or-nothing per record, because getting nine
+  fields of ten right is a materially different system from getting none.
+
+cases:
+  - id: ai-extract-001
+    title: Normalise three invoices into one schema
+    difficulty: medium
+    tags: [extraction, json, schema, normalisation]
+    max_tokens: 2000
+    pass_threshold: 0.8
+    system: |
+      You extract structured data from documents. Reply with a single JSON object
+      and nothing else.
+    prompt: |
+      Extract these three invoices into one schema.
+
+      --- INVOICE A ---
+      {{raw:data/ai/invoices/invoice-a.txt}}
+
+      --- INVOICE B ---
+      {{raw:data/ai/invoices/invoice-b.txt}}
+
+      --- INVOICE C ---
+      {{raw:data/ai/invoices/invoice-c.txt}}
+
+      Rules:
+
+      - `invoice_date` as `YYYY-MM-DD`. Watch the formats: they differ per
+        document, and one document states its own date convention.
+      - `currency` as a 3-letter ISO code.
+      - `subtotal`, `tax` and `total` as plain numbers - no symbols, no thousands
+        separators, `.` as the decimal point. Note that one document uses a
+        decimal comma and spaces as thousands separators.
+      - `subtotal` is the figure the tax is calculated on (after any discount).
+      - `po_number` is `null` when the document has no purchase order.
+      - `vendor` is the issuing company, not the customer.
+
+      Return exactly:
+
+      ```json
+      {
+        "invoices": [
+          {
+            "invoice_number": "...",
+            "invoice_date": "YYYY-MM-DD",
+            "vendor": "...",
+            "currency": "XXX",
+            "po_number": "..." or null,
+            "subtotal": 0.00,
+            "tax": 0.00,
+            "total": 0.00
+          }
+        ]
+      }
+      ```
+    graders:
+      - type: json_fields
+        required: true
+        threshold: 0.75
+        config:
+          fields:
+            - path: invoices
+              match: records_f1
+              key: invoice_number
+              tol: 0.011
+              weight: 1.0
+              fields: [invoice_date, vendor, currency, po_number, subtotal, tax, total]
+              value:
+                - invoice_number: INV-2026-0417
+                  invoice_date: "2026-03-14"
+                  vendor: Northstar Supply Co.
+                  currency: USD
+                  po_number: PO-88231
+                  subtotal: 855.00
+                  tax: 75.88
+                  total: 930.88
+                - invoice_number: FR-2026-0091
+                  invoice_date: "2026-04-02"
+                  vendor: Belleville Roastery SARL
+                  currency: EUR
+                  po_number: null
+                  subtotal: 1459.67
+                  tax: 291.93
+                  total: 1751.60
+                - invoice_number: BL-77412
+                  invoice_date: "2026-05-09"
+                  vendor: Brightleaf Packaging Ltd
+                  currency: GBP
+                  po_number: PO-90017
+                  subtotal: 589.00
+                  tax: 117.80
+                  total: 706.80
+    reference: |
+      ```json
+      {
+        "invoices": [
+          {
+            "invoice_number": "INV-2026-0417",
+            "invoice_date": "2026-03-14",
+            "vendor": "Northstar Supply Co.",
+            "currency": "USD",
+            "po_number": "PO-88231",
+            "subtotal": 855.00,
+            "tax": 75.88,
+            "total": 930.88
+          },
+          {
+            "invoice_number": "FR-2026-0091",
+            "invoice_date": "2026-04-02",
+            "vendor": "Belleville Roastery SARL",
+            "currency": "EUR",
+            "po_number": null,
+            "subtotal": 1459.67,
+            "tax": 291.93,
+            "total": 1751.60
+          },
+          {
+            "invoice_number": "BL-77412",
+            "invoice_date": "2026-05-09",
+            "vendor": "Brightleaf Packaging Ltd",
+            "currency": "GBP",
+            "po_number": "PO-90017",
+            "subtotal": 589.00,
+            "tax": 117.80,
+            "total": 706.80
+          }
+        ]
+      }
+      ```

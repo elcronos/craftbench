@@ -1,0 +1,144 @@
+#!/usr/bin/env bash
+# CraftBench launcher.
+#
+# `bin/` is on the Bash tool's PATH while the plugin is enabled, so `craftbench`
+# works as a bare command from any directory. This wrapper does what the bare CLI
+# cannot do for itself:
+#
+#   1. finds the checkout (CRAFTBENCH_HOME, the plugin install, or its own parent);
+#   2. keeps results, cache, the virtualenv and API keys in ~/.craftbench, so they
+#      survive plugin updates - which install each version into a new directory;
+#   3. bootstraps the environment on first use.
+#
+# Everything after the wrapper's own flags is passed straight to the CLI.
+
+set -euo pipefail
+
+log() { printf 'craftbench: %s\n' "$*" >&2; }
+die() { log "$*"; exit 1; }
+
+# --------------------------------------------------------------- locate things
+
+STATE="${CRAFTBENCH_STATE:-$HOME/.craftbench}"
+
+# Read before the checkout is resolved, so CRAFTBENCH_HOME can be set here to
+# point the plugin at a development checkout instead of the installed copy.
+#
+# Deliberately not `set -a; . file`: that overwrites variables already in the
+# environment, so `CRAFTBENCH_HOME=/elsewhere craftbench ...` would be silently
+# ignored. Anything already exported wins; the file only fills gaps.
+if [[ -f "$STATE/.env" ]]; then
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        line="${line#"${line%%[![:space:]]*}"}"          # strip leading space
+        [[ -z "$line" || "$line" == '#'* || "$line" != *=* ]] && continue
+        key="${line%%=*}"
+        key="${key%"${key##*[![:space:]]}"}"             # strip trailing space
+        [[ "$key" == "export "* ]] && key="${key#export }"
+        [[ "$key" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || continue
+        [[ -n "${!key:-}" ]] && continue                 # already set: leave it
+        value="${line#*=}"
+        value="${value#"${value%%[![:space:]]*}"}"
+        value="${value%"${value##*[![:space:]]}"}"
+        [[ ${#value} -ge 2 && "${value:0:1}" == "${value: -1}" && "${value:0:1}" =~ [\"\'] ]] \
+            && value="${value:1:${#value}-2}"
+        export "$key=$value"
+    done < "$STATE/.env"
+fi
+
+# Candidates in priority order. A configured CRAFTBENCH_HOME that no longer
+# exists - a moved or deleted dev checkout - falls back to the plugin's own copy
+# with a warning, rather than leaving the command permanently broken.
+resolve_root() {
+    local candidate
+    for candidate in \
+        "${CRAFTBENCH_HOME:-}" \
+        "${CLAUDE_PLUGIN_ROOT:-}" \
+        "$(cd -P "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+    do
+        if [[ -n "$candidate" && -f "$candidate/pyproject.toml" ]]; then
+            if [[ -n "${CRAFTBENCH_HOME:-}" && "$candidate" != "$CRAFTBENCH_HOME" ]]; then
+                log "CRAFTBENCH_HOME=$CRAFTBENCH_HOME is not a checkout; using $candidate"
+            fi
+            printf '%s' "$candidate"
+            return 0
+        fi
+    done
+    return 1
+}
+
+ROOT="$(resolve_root)" || die "no CraftBench checkout found (set CRAFTBENCH_HOME)"
+
+export CRAFTBENCH_HOME="$ROOT"
+export CRAFTBENCH_RESULTS="${CRAFTBENCH_RESULTS:-$STATE/results}"
+export CRAFTBENCH_DB="${CRAFTBENCH_DB:-$CRAFTBENCH_RESULTS/craftbench.db}"
+export CRAFTBENCH_CACHE="${CRAFTBENCH_CACHE:-$STATE/cache}"
+export DEEPEVAL_TELEMETRY_OPT_OUT="${DEEPEVAL_TELEMETRY_OPT_OUT:-YES}"
+mkdir -p "$CRAFTBENCH_RESULTS" "$CRAFTBENCH_CACHE"
+
+# A plugin install is a versioned copy of the source tree, and a local-path
+# install copies whatever was lying around - including a .venv whose scripts
+# point back at the machine it was built on. Never trust a virtualenv found
+# inside one; use the shared environment in the state directory instead.
+case "$ROOT" in
+    */.claude/plugins/*|*/.claude-plugins/*) INSIDE_PLUGIN=1 ;;
+    *) INSIDE_PLUGIN=0 ;;
+esac
+
+if [[ $INSIDE_PLUGIN -eq 0 && -x "$ROOT/.venv/bin/craftbench" ]]; then
+    VENV="$ROOT/.venv"          # a developer checkout: use the venv it already has
+    SHARED=0
+else
+    VENV="${CRAFTBENCH_VENV:-$STATE/venv}"
+    SHARED=1
+fi
+CLI="$VENV/bin/craftbench"
+
+# ------------------------------------------------------------ wrapper-only args
+
+case "${1:-}" in
+    --where)
+        printf 'checkout: %s\nvenv:     %s%s\nresults:  %s\ncache:    %s\nenv file: %s\n' \
+            "$ROOT" "$VENV" "$([[ $SHARED -eq 1 ]] && printf ' (shared)')" \
+            "$CRAFTBENCH_RESULTS" "$CRAFTBENCH_CACHE" \
+            "$STATE/.env$([[ -f "$STATE/.env" ]] || printf ' (not present)')"
+        exit 0
+        ;;
+    --doctor)
+        printf 'checkout:  %s\n' "$ROOT"
+        printf 'uv:        %s\n' "$(command -v uv || echo 'MISSING - https://docs.astral.sh/uv/')"
+        printf 'venv:      %s (%s)\n' \
+            "$([[ -x "$CLI" ]] && echo ok || echo 'not built')" "$VENV"
+        printf 'datasets:  %s\n' "$([[ -f "$ROOT/data/ds/shop.sqlite" ]] && echo ok || echo 'not built')"
+        printf 'results:   %s\n' "$CRAFTBENCH_RESULTS"
+        for key in ANTHROPIC_API_KEY OPENAI_API_KEY GEMINI_API_KEY GROQ_API_KEY; do
+            printf '%-11s%s\n' "${key%_API_KEY}:" \
+                "$([[ -n "${!key:-}" ]] && echo 'key set' || echo '-')"
+        done
+        exit 0
+        ;;
+esac
+
+# ------------------------------------------------------------------- bootstrap
+
+command -v uv >/dev/null 2>&1 || die "uv is required: https://docs.astral.sh/uv/getting-started/installation/"
+
+# Re-sync when the environment is missing, or when this checkout is newer than
+# the environment - which is what a plugin update looks like.
+if [[ ! -x "$CLI" ]] || [[ "$ROOT/pyproject.toml" -nt "$CLI" ]]; then
+    log "preparing environment (one-off, a minute or two)..."
+    if [[ $SHARED -eq 1 ]]; then
+        UV_PROJECT_ENVIRONMENT="$VENV" uv sync --project "$ROOT" --python 3.12 >&2
+    else
+        uv sync --project "$ROOT" --python 3.12 >&2
+    fi
+    [[ -x "$CLI" ]] || die "environment build failed; try: uv sync --project $ROOT"
+fi
+
+if [[ ! -f "$ROOT/data/ds/shop.sqlite" ]]; then
+    log "building local datasets..."
+    "$CLI" data build >&2
+fi
+
+# Call the entry point directly rather than `uv run craftbench`, so the wrapper
+# can never resolve back to itself through PATH.
+exec "$CLI" "$@"

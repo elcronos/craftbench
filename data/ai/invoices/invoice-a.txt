@@ -1,0 +1,19 @@
+NORTHSTAR SUPPLY CO.
+1420 Harbor Way, Portland OR 97209
+
+Invoice   INV-2026-0417
+Issued:   14 March 2026
+Bill to:  Acme Roasters Ltd
+PO #      PO-88231
+Terms:    Net 30
+
+  Item                        Qty      Unit        Amount
+  Kraft bags 250g            2000      0.34        680.00
+  Valve stickers              500      0.11         55.00
+  Freight                       1    120.00        120.00
+
+                          Subtotal                 855.00
+                          Sales tax (8.875%)        75.88
+                          TOTAL DUE            USD 930.88
+
+Remit to account 8842-11. Late payments accrue 1.5% monthly.

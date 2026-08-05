@@ -1,0 +1,133 @@
+order_ref,order_date,customer,region,qty,unit_price_usd,amount_usd,is_return
+SO-4033,2026-03-01,Tin Pot Co,East,8,20.78,166.24,False
+SO-4044,2026-03-01,Northwind Cafe,South,20,85.36,1707.2,False
+SO-4051,2026-03-01,Harborlight,West,3,82.7,248.1,False
+SO-4068,2026-03-01,Tin Pot Co,North,23,83.116,1911.67,False
+SO-4002,2026-03-02,Blue Kettle,West,10,44.41,444.1,False
+SO-4059,2026-03-02,Tin Pot Co,East,11,64.5,709.5,False
+SO-4070,2026-03-02,Acme Roasters,South,10,69.47,694.7,False
+SO-4089,2026-03-02,Northwind Cafe,South,11,74.16,815.76,False
+SO-4003,2026-03-03,Acme Roasters,South,-22,15.35,-337.7,True
+SO-4042,2026-03-03,Northwind Cafe,South,1,37.0,37.0,False
+SO-4084,2026-03-03,Harborlight,South,22,64.6176,1421.59,False
+SO-4091,2026-03-03,Blue Kettle,West,4,12.63,50.52,False
+SO-4134,2026-03-03,Acme Roasters,West,22,55.81,1227.82,False
+SO-4028,2026-03-04,Tin Pot Co,East,1,58.78,58.78,False
+SO-4043,2026-03-05,Harborlight,North,7,41.55,290.85,False
+SO-4098,2026-03-05,Harborlight,East,8,71.08,568.64,False
+SO-4117,2026-03-05,Tin Pot Co,West,20,56.59,1131.8,False
+SO-4124,2026-03-05,Blue Kettle,East,17,35.07,596.19,False
+SO-4132,2026-03-05,Blue Kettle,South,12,86.18,1034.16,False
+SO-4063,2026-03-06,Harborlight,West,22,37.3,820.6,False
+SO-4031,2026-03-07,Northwind Cafe,West,4,80.729,322.92,False
+SO-4103,2026-03-07,Blue Kettle,West,4,82.23,328.92,False
+SO-4135,2026-03-07,Tin Pot Co,North,3,79.61,238.83,False
+SO-4076,2026-03-08,Harborlight,East,1,34.163,34.16,False
+SO-4077,2026-03-08,Northwind Cafe,West,15,52.29,784.35,False
+SO-4113,2026-03-08,Blue Kettle,North,-20,88.01,-1760.2,True
+SO-4045,2026-03-09,Blue Kettle,East,23,81.88,1883.24,False
+SO-4096,2026-03-09,Acme Roasters,West,3,103.4796,310.44,False
+SO-4027,2026-03-10,Northwind Cafe,East,24,10.6,254.4,False
+SO-4037,2026-03-10,Tin Pot Co,West,7,87.29,611.03,False
+SO-4055,2026-03-10,Tin Pot Co,West,4,35.18,140.72,False
+SO-4069,2026-03-10,Harborlight,East,1,61.248,61.25,False
+SO-4079,2026-03-11,Harborlight,North,20,56.01,1120.2,False
+SO-4004,2026-03-12,Northwind Cafe,East,16,84.282,1348.51,False
+SO-4015,2026-03-12,Blue Kettle,West,19,74.85,1422.15,False
+SO-4020,2026-03-12,Harborlight,East,4,68.51,274.04,False
+SO-4018,2026-03-14,Acme Roasters,South,2,55.41,110.82,False
+SO-4011,2026-03-15,Tin Pot Co,North,9,95.216,856.94,False
+SO-4100,2026-03-15,Northwind Cafe,East,-7,30.12,-210.84,True
+SO-4118,2026-03-15,Acme Roasters,North,20,40.65,813.0,False
+SO-4085,2026-03-16,Tin Pot Co,East,23,50.721,1166.58,False
+SO-4133,2026-03-16,Tin Pot Co,South,4,53.44,213.76,False
+SO-4041,2026-03-17,Tin Pot Co,West,23,82.88,1906.24,False
+SO-4092,2026-03-17,Harborlight,South,2,61.73,123.46,False
+SO-4109,2026-03-17,Blue Kettle,West,17,58.531,995.03,False
+SO-4110,2026-03-18,Northwind Cafe,North,20,67.95,1359.0,False
+SO-4012,2026-03-19,Harborlight,West,17,73.205,1244.48,False
+SO-4006,2026-03-21,Acme Roasters,South,15,84.49,1267.35,False
+SO-4038,2026-03-21,Blue Kettle,North,14,67.31,942.34,False
+SO-4082,2026-03-21,Blue Kettle,North,14,50.402,705.63,False
+SO-4087,2026-03-21,Northwind Cafe,East,19,70.7,1343.3,False
+SO-4000,2026-03-23,Northwind Cafe,North,11,49.9,548.9,False
+SO-4010,2026-03-23,Blue Kettle,West,8,69.47,555.76,False
+SO-4019,2026-03-24,Blue Kettle,South,21,80.47,1689.87,False
+SO-4129,2026-03-25,Harborlight,South,4,10.35,41.4,False
+SO-4101,2026-03-26,Blue Kettle,South,2,14.07,28.14,False
+SO-4108,2026-03-26,Acme Roasters,North,6,20.01,120.06,False
+SO-4123,2026-03-26,Acme Roasters,North,22,4.52,99.44,False
+SO-4106,2026-03-27,Harborlight,West,10,68.99,689.9,False
+SO-4112,2026-03-27,Acme Roasters,North,1,41.81,41.81,False
+SO-4036,2026-03-28,Tin Pot Co,East,-1,63.624,-63.62,True
+SO-4075,2026-03-28,Acme Roasters,East,1,10.31,10.31,False
+SO-4119,2026-03-28,Northwind Cafe,East,12,17.963,215.56,False
+SO-4052,2026-03-29,Blue Kettle,North,6,56.7,340.2,False
+SO-4066,2026-03-29,Blue Kettle,North,3,78.76,236.28,False
+SO-4080,2026-03-29,Acme Roasters,East,8,42.11,336.88,False
+SO-4090,2026-03-29,Tin Pot Co,East,12,25.78,309.36,False
+SO-4137,2026-03-29,Tin Pot Co,East,5,48.23,241.15,False
+SO-4025,2026-03-30,Blue Kettle,East,2,58.99,117.98,False
+SO-4086,2026-03-30,Harborlight,East,12,79.34,952.08,False
+SO-4138,2026-03-30,Tin Pot Co,West,11,53.94,593.34,False
+SO-4026,2026-04-01,Blue Kettle,South,20,54.5084,1090.17,False
+SO-4050,2026-04-01,Tin Pot Co,East,16,76.61,1225.76,False
+SO-4061,2026-04-01,Blue Kettle,East,15,47.07,706.05,False
+SO-4088,2026-04-01,Harborlight,South,1,20.96,20.96,False
+SO-4046,2026-04-02,Tin Pot Co,South,5,58.46,292.3,False
+SO-4054,2026-04-02,Acme Roasters,West,14,82.44,1154.16,False
+SO-4062,2026-04-02,Blue Kettle,North,22,42.34,931.48,False
+SO-4073,2026-04-02,Harborlight,East,11,8.151,89.66,False
+SO-4093,2026-04-03,Blue Kettle,West,14,75.1078,1051.51,False
+SO-4126,2026-04-03,Acme Roasters,East,14,12.76,178.64,False
+SO-4008,2026-04-04,Harborlight,South,20,29.28,585.6,False
+SO-4111,2026-04-04,Blue Kettle,North,2,23.59,47.18,False
+SO-4064,2026-04-05,Tin Pot Co,North,19,13.5509,257.47,False
+SO-4127,2026-04-05,Harborlight,West,21,6.721,141.14,False
+SO-4081,2026-04-06,Northwind Cafe,East,10,111.4171,1114.17,False
+SO-4097,2026-04-06,Blue Kettle,East,15,57.51,862.65,False
+SO-4017,2026-04-07,Acme Roasters,North,14,73.09,1023.26,False
+SO-4128,2026-04-08,Tin Pot Co,West,10,76.296,762.96,False
+SO-4053,2026-04-09,Blue Kettle,West,23,31.383,721.81,False
+SO-4104,2026-04-09,Harborlight,South,7,78.22,547.54,False
+SO-4095,2026-04-10,Tin Pot Co,West,20,10.681,213.62,False
+SO-4058,2026-04-11,Blue Kettle,West,15,42.42,636.3,False
+SO-4067,2026-04-11,Blue Kettle,North,3,19.2,57.6,False
+SO-4072,2026-04-11,Blue Kettle,North,1,10.0457,10.05,False
+SO-4016,2026-04-12,Acme Roasters,North,8,79.63,637.04,False
+SO-4039,2026-04-13,Acme Roasters,North,22,62.084,1365.85,False
+SO-4102,2026-04-13,Harborlight,North,22,8.294,182.47,False
+SO-4013,2026-04-14,Tin Pot Co,North,-22,7.8867,-173.51,True
+SO-4136,2026-04-14,Acme Roasters,East,2,63.82,127.64,False
+SO-4009,2026-04-15,Acme Roasters,West,21,48.8061,1024.93,False
+SO-4040,2026-04-16,Northwind Cafe,North,18,19.99,359.82,False
+SO-4047,2026-04-16,Blue Kettle,South,24,37.75,906.0,False
+SO-4065,2026-04-16,Tin Pot Co,South,17,66.55,1131.35,False
+SO-4139,2026-04-17,Northwind Cafe,South,-24,48.34,-1160.16,True
+SO-4005,2026-04-18,Blue Kettle,North,14,59.972,839.61,False
+SO-4021,2026-04-18,Tin Pot Co,West,15,76.8604,1152.91,False
+SO-4105,2026-04-18,Tin Pot Co,West,21,52.129,1094.71,False
+SO-4130,2026-04-18,Tin Pot Co,South,5,45.969,229.84,False
+SO-4131,2026-04-18,Northwind Cafe,South,-8,70.1,-560.8,True
+SO-4056,2026-04-19,Tin Pot Co,East,-16,80.025,-1280.4,True
+SO-4001,2026-04-20,Harborlight,West,7,68.45,479.15,False
+SO-4071,2026-04-20,Harborlight,North,18,29.601,532.82,False
+SO-4116,2026-04-20,Northwind Cafe,South,23,26.91,618.93,False
+SO-4023,2026-04-21,Acme Roasters,West,13,79.563,1034.32,False
+SO-4032,2026-04-21,Tin Pot Co,North,11,42.03,462.33,False
+SO-4125,2026-04-21,Harborlight,North,7,57.541,402.79,False
+SO-4029,2026-04-22,Tin Pot Co,West,6,43.04,258.24,False
+SO-4122,2026-04-22,Acme Roasters,South,1,16.43,16.43,False
+SO-4060,2026-04-23,Tin Pot Co,South,15,75.1078,1126.62,False
+SO-4074,2026-04-23,Tin Pot Co,West,5,6.523,32.61,False
+SO-4094,2026-04-23,Northwind Cafe,North,24,83.1215,1994.92,False
+SO-4034,2026-04-24,Blue Kettle,West,14,51.865,726.11,False
+SO-4099,2026-04-24,Acme Roasters,West,20,18.92,378.4,False
+SO-4048,2026-04-25,Acme Roasters,East,19,7.99,151.81,False
+SO-4049,2026-04-26,Northwind Cafe,West,6,35.871,215.23,False
+SO-4030,2026-04-27,Acme Roasters,North,10,44.649,446.49,False
+SO-4115,2026-04-27,Acme Roasters,North,10,102.1588,1021.59,False
+SO-4083,2026-04-28,Blue Kettle,South,23,89.39,2055.97,False
+SO-4014,2026-04-29,Northwind Cafe,South,4,10.01,40.04,False
+SO-4022,2026-04-29,Harborlight,East,19,6.731,127.89,False
+SO-4120,2026-04-29,Acme Roasters,North,22,19.877,437.29,False

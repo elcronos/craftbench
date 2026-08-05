@@ -1,0 +1,18 @@
+=== SCANNED COPY - OCR OUTPUT ===
+
+BRIGHTLEAF PACKAGING LTD                  VAT GB 224 5589 11
+Unit 7, Sandwell Trading Estate, Birmingham B66 1BY
+
+INVOICE NUMBER .... BL-77412
+INVOICE DATE ...... 09/05/2026     (all dates dd/mm/yyyy)
+CUSTOMER PO ....... PO-90017
+DELIVERY NOTE ..... DN-4419
+
+  CORRUGATED MAILER 220X160     1,200 @ 0.42   =   504.00
+  PRINTING SETUP                    1 @ 85.00  =    85.00
+
+  NET                                              589.00
+  VAT @ 20%                                        117.80
+  GROSS TOTAL (GBP)                                706.80
+
+Queries: accounts@brightleaf.example within 14 days of invoice date.

@@ -1,0 +1,19 @@
+FACTURE / INVOICE
+
+Belleville Roastery SARL
+18 rue des Cascades, 75020 Paris
+
+No: FR-2026-0091                       Date: 2026-04-02
+Client: Acme Roasters Ltd
+Bon de commande / Purchase order: aucun
+
+Description                                      Montant
+Green beans, Ethiopia Guji 60kg                 1 440,00
+Sacks & liners                                     96,50
+Remise / discount -5%                             -76,83
+---------------------------------------------------------
+Sous-total / Subtotal                           1 459,67
+TVA / VAT 20%                                     291,93
+TOTAL EUR                                       1 751,60
+
+Paiement a 45 jours. IBAN FR76 3000 4000 0312 3456 7890 143

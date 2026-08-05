@@ -1,0 +1,163 @@
+category: ds-sql-analytics
+area: data-science
+title: Analytical SQL over event data
+description: >
+  Window functions, cohorting and sessionisation against the local SQLite
+  storefront. Queries are executed and the result set is diffed against a
+  reference answer, so "plausible looking SQL" scores zero and a query that gets
+  most cohorts right scores partial credit.
+
+defaults:
+  max_tokens: 1600
+  pass_threshold: 0.95
+  system: |
+    You are a senior analytics engineer. Return exactly one SQL query in a single
+    ```sql code block, with no commentary. The query runs against SQLite 3, which
+    supports window functions and common table expressions.
+
+cases:
+  - id: ds-sql-001
+    title: Weekly cohort retention with zero-filled offsets
+    difficulty: hard
+    tags: [sql, cohorts, retention, window-functions]
+    prompt: |
+      Schema (SQLite):
+
+      ```sql
+      users(user_id INTEGER, signup_date TEXT 'YYYY-MM-DD', channel TEXT, country TEXT)
+      events(event_id INTEGER, user_id INTEGER, ts TEXT 'YYYY-MM-DD HH:MM:SS', event_type TEXT)
+      orders(order_id INTEGER, user_id INTEGER, ts TEXT, amount_usd REAL)
+      ```
+
+      Produce a weekly retention curve.
+
+      - A user's **cohort week** is the Monday of the week they signed up.
+      - **Week offset** k covers the seven days starting at
+        `cohort_week + 7k` days: offset 0 is the signup week itself. Report
+        offsets 0, 1, 2 and 3.
+      - A user is **retained** at offset k if they have at least one row in
+        `events` whose date falls in that window. Count each user once.
+      - Include only cohorts with at least 20 users.
+      - Every cohort must have a row for all four offsets, even when nobody was
+        active - report 0 rather than dropping the row.
+
+      Output columns, in this order and with these names:
+      `cohort_week`, `cohort_size`, `week_offset`, `retained_users`,
+      `retention_rate` (retained_users / cohort_size, rounded to 4 decimals).
+
+      Order by `cohort_week`, then `week_offset`.
+    graders:
+      - type: sql_exec
+        required: true
+        threshold: 1.0
+        config:
+          db: data/ds/shop.sqlite
+          expected: tasks/ds-sql-001/expected.json
+          columns: [cohort_week, cohort_size, week_offset, retained_users, retention_rate]
+          order_matters: true
+          float_tol: 0.001
+    reference: |
+      ```sql
+      WITH cohort AS (
+          SELECT user_id,
+                 date(signup_date, '-' || ((strftime('%w', signup_date) + 6) % 7) || ' days')
+                     AS cohort_week
+          FROM users
+      ),
+      sizes AS (
+          SELECT cohort_week, COUNT(*) AS cohort_size FROM cohort GROUP BY cohort_week
+      ),
+      offsets AS (
+          SELECT 0 AS week_offset UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3
+      ),
+      activity AS (
+          SELECT DISTINCT c.cohort_week, c.user_id,
+                 CAST((julianday(date(e.ts)) - julianday(c.cohort_week)) / 7 AS INTEGER)
+                     AS week_offset
+          FROM cohort c
+          JOIN events e ON e.user_id = c.user_id
+      )
+      SELECT s.cohort_week,
+             s.cohort_size,
+             o.week_offset,
+             COUNT(DISTINCT a.user_id) AS retained_users,
+             ROUND(COUNT(DISTINCT a.user_id) * 1.0 / s.cohort_size, 4) AS retention_rate
+      FROM sizes s
+      CROSS JOIN offsets o
+      LEFT JOIN activity a
+             ON a.cohort_week = s.cohort_week AND a.week_offset = o.week_offset
+      WHERE s.cohort_size >= 20
+      GROUP BY s.cohort_week, s.cohort_size, o.week_offset
+      ORDER BY s.cohort_week, o.week_offset
+      ```
+
+  - id: ds-sql-002
+    title: Sessionise events on a 30-minute inactivity gap
+    difficulty: hard
+    tags: [sql, sessionization, window-functions, gaps-and-islands]
+    prompt: |
+      Schema (SQLite):
+
+      ```sql
+      users(user_id INTEGER, signup_date TEXT 'YYYY-MM-DD', channel TEXT, country TEXT)
+      events(event_id INTEGER, user_id INTEGER, ts TEXT 'YYYY-MM-DD HH:MM:SS', event_type TEXT)
+      orders(order_id INTEGER, user_id INTEGER, ts TEXT, amount_usd REAL)
+      ```
+
+      Group each user's events into sessions and report the ones that converted.
+
+      - Order each user's events by `ts`. A new session starts on their first
+        event, and whenever the gap from the previous event is **strictly greater
+        than 30 minutes**. Sessions never span users.
+      - Keep only sessions with **at least 4 events** that also contain at least
+        one event with `event_type = 'checkout'`.
+
+      Output columns, in this order and with these names:
+      `user_id`, `session_start` (first `ts` in the session), `session_end` (last
+      `ts`), `n_events`, `duration_minutes` (end minus start in minutes, rounded
+      to 2 decimals).
+
+      Order by `user_id`, then `session_start`.
+    graders:
+      - type: sql_exec
+        required: true
+        threshold: 1.0
+        config:
+          db: data/ds/shop.sqlite
+          expected: tasks/ds-sql-002/expected.json
+          columns: [user_id, session_start, session_end, n_events, duration_minutes]
+          order_matters: true
+          float_tol: 0.001
+          max_rows: 800
+    reference: |
+      ```sql
+      WITH marked AS (
+          SELECT user_id, ts, event_type,
+                 CASE
+                   WHEN LAG(ts) OVER (PARTITION BY user_id ORDER BY ts) IS NULL THEN 1
+                   WHEN (julianday(ts)
+                         - julianday(LAG(ts) OVER (PARTITION BY user_id ORDER BY ts)))
+                        * 1440.0 > 30
+                     THEN 1
+                   ELSE 0
+                 END AS is_new_session
+          FROM events
+      ),
+      sessions AS (
+          SELECT user_id, ts, event_type,
+                 SUM(is_new_session) OVER (
+                     PARTITION BY user_id ORDER BY ts ROWS UNBOUNDED PRECEDING
+                 ) AS session_index
+          FROM marked
+      )
+      SELECT user_id,
+             MIN(ts) AS session_start,
+             MAX(ts) AS session_end,
+             COUNT(*) AS n_events,
+             ROUND((julianday(MAX(ts)) - julianday(MIN(ts))) * 1440.0, 2) AS duration_minutes
+      FROM sessions
+      GROUP BY user_id, session_index
+      HAVING COUNT(*) >= 4
+         AND SUM(CASE WHEN event_type = 'checkout' THEN 1 ELSE 0 END) > 0
+      ORDER BY user_id, session_start
+      ```

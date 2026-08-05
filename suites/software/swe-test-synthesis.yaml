@@ -1,0 +1,110 @@
+category: swe-test-synthesis
+area: software
+title: Test synthesis, graded by mutation score
+description: >
+  Write tests for a correct implementation, then find out how many deliberately
+  broken variants those tests actually catch. This is the one eval here that
+  measures whether a model writes *discriminating* tests rather than tests that
+  merely execute the code and assert what it already does.
+
+cases:
+  - id: swe-testgen-001
+    title: Kill six mutants of a phone normaliser
+    difficulty: hard
+    tags: [testing, mutation-testing, edge-cases]
+    max_tokens: 2200
+    pass_threshold: 0.75
+    prompt: |
+      Here is a correct, shipped implementation:
+
+      {{file:tasks/swe-testgen-001/phone.py}}
+
+      Write a pytest suite for it. Your tests will be run twice: once against this
+      implementation, where every test must pass, and then against six mutated
+      copies, each with exactly one behavioural change. A mutant counts as killed
+      when at least one of your tests fails against it.
+
+      The mutants each alter one rule that this implementation enforces, so cover
+      the boundaries rather than the happy path: the international digit-length
+      limits, which 11-digit US numbers may have their leading digit removed, which
+      US area codes are invalid, GB trunk-zero handling and GB length limits, and
+      whether punctuation survives normalisation.
+
+      Import the function as `from phone import normalize_phone`. Return one Python
+      code block containing the complete test file - only test code, no
+      implementation.
+    graders:
+      - type: python_exec
+        required: true
+        threshold: 0.6
+        name: mutation_score
+        config:
+          checker: tasks/swe-testgen-001/check.py
+          entry: test_solution.py
+          timeout_s: 180
+          files:
+            phone.py: tasks/swe-testgen-001/phone.py
+    reference: |
+      ```python
+      """Boundary tests for normalize_phone."""
+
+      import pytest
+
+      from phone import normalize_phone
+
+
+      def test_us_ten_digit_is_normalised():
+          assert normalize_phone("(415) 555-0123") == "+14155550123"
+
+
+      def test_us_eleven_digit_country_code_is_stripped():
+          assert normalize_phone("1-415-555-0123") == "+14155550123"
+
+
+      def test_eleven_digits_not_starting_with_one_is_rejected():
+          # Only a leading US country code may be removed.
+          assert normalize_phone("25551234567") is None
+
+
+      def test_us_area_code_may_not_start_with_zero_or_one():
+          assert normalize_phone("0155550123") is None
+          assert normalize_phone("1555012345") is None
+
+
+      def test_international_punctuation_is_stripped():
+          assert normalize_phone("+1 (415) 555-0123") == "+14155550123"
+
+
+      @pytest.mark.parametrize(
+          "raw",
+          ["+1234567", "+1234567890123456"],  # 7 digits, then 16
+      )
+      def test_international_length_bounds_are_exclusive(raw):
+          assert normalize_phone(raw) is None
+
+
+      def test_international_length_bounds_accept_the_extremes():
+          assert normalize_phone("+12345678") == "+12345678"
+          assert normalize_phone("+123456789012345") == "+123456789012345"
+
+
+      def test_gb_trunk_zero_is_stripped():
+          assert normalize_phone("020 7183 8750", default_region="GB") == "+442071838750"
+
+
+      def test_gb_rejects_eleven_significant_digits():
+          assert normalize_phone("20718387501", default_region="GB") is None
+
+
+      def test_gb_nine_digit_number_is_accepted():
+          assert normalize_phone("0207183875", default_region="GB") == "+44207183875"
+
+
+      @pytest.mark.parametrize("raw", [None, "", "   ", "abc", "+"])
+      def test_unusable_input_returns_none(raw):
+          assert normalize_phone(raw) is None
+
+
+      def test_unknown_region_returns_none():
+          assert normalize_phone("4155550123", default_region="FR") is None
+      ```

@@ -1,0 +1,121 @@
+category: ds-causal-inference
+area: data-science
+title: Confounding and adjustment
+description: >
+  A dataset where the pooled comparison and every stratum-level comparison point
+  in opposite directions. Scored on the numbers, the named confounder and the
+  direction after adjustment, so recognising the pattern by name is not enough -
+  the standardised rates have to be right.
+
+cases:
+  - id: ds-causal-001
+    title: Admission rates reverse once you condition on department
+    difficulty: medium
+    tags: [causal-inference, confounding, simpsons-paradox, standardisation]
+    max_tokens: 1600
+    pass_threshold: 0.8
+    system: |
+      You are a careful applied statistician. Answer with a single JSON object and
+      nothing else.
+    prompt: |
+      A journalist claims our graduate programme discriminates against women,
+      citing the overall admission rates. Here is the full application record,
+      aggregated by department and gender:
+
+      {{file:tasks/ds-causal-001/admissions_summary.csv}}
+
+      Applicants choose which single department to apply to. Departments differ
+      widely in how selective they are, and men and women apply to different
+      departments in very different proportions.
+
+      Work out:
+
+      - the pooled admission rate for each gender;
+      - which variable confounds the pooled comparison;
+      - how many of the four departments admit women at a higher rate than men;
+      - the **standardised** admission rate for each gender, weighting each
+        department by its share of *all* applicants (direct standardisation to
+        the overall applicant mix);
+      - which gender comes out ahead after adjustment.
+
+      Return exactly this JSON:
+
+      ```json
+      {
+        "pooled_rate_male": <float>,
+        "pooled_rate_female": <float>,
+        "confounder": "<column name>",
+        "n_departments_favouring_female": <int>,
+        "adjusted_rate_male": <float>,
+        "adjusted_rate_female": <float>,
+        "direction_after_adjustment": "<male_higher|female_higher|no_difference>",
+        "phenomenon": "<the name of this reversal>"
+      }
+      ```
+    graders:
+      - type: json_fields
+        required: true
+        threshold: 0.75
+        config:
+          fields:
+            - path: pooled_rate_male
+              match: numeric
+              value: 0.5934
+              tol: 0.006
+              weight: 2.0
+            - path: pooled_rate_female
+              match: numeric
+              value: 0.3718
+              tol: 0.006
+              weight: 2.0
+            - path: confounder
+              match: one_of
+              value: [department]
+              weight: 2.0
+              aliases:
+                department: [dept, department applied to, choice of department]
+            - path: n_departments_favouring_female
+              match: numeric
+              value: 4
+              tol: 0
+              weight: 2.0
+            - path: adjusted_rate_male
+              match: numeric
+              value: 0.4618
+              tol: 0.012
+              weight: 3.0
+            - path: adjusted_rate_female
+              match: numeric
+              value: 0.5105
+              tol: 0.012
+              weight: 3.0
+            - path: direction_after_adjustment
+              match: one_of
+              value: [female_higher]
+              weight: 3.0
+              aliases:
+                female_higher: [female, women, women higher, favours female, favors women]
+            - path: phenomenon
+              match: one_of
+              value: [simpsons_paradox]
+              weight: 1.0
+              aliases:
+                simpsons_paradox:
+                  - simpson's paradox
+                  - simpsons paradox
+                  - simpson paradox
+                  - yule-simpson effect
+                  - amalgamation paradox
+    reference: |
+      ```json
+      {
+        "pooled_rate_male": 0.5934,
+        "pooled_rate_female": 0.3718,
+        "confounder": "department",
+        "n_departments_favouring_female": 4,
+        "adjusted_rate_male": 0.4618,
+        "adjusted_rate_female": 0.5105,
+        "direction_after_adjustment": "female_higher",
+        "phenomenon": "Simpson's paradox"
+      }
+      ```

@@ -1,0 +1,128 @@
+category: ds-data-wrangling
+area: data-science
+title: Cleaning a real export
+description: >
+  Turn a messy CSV into an analysable frame. The submission is executed against
+  the committed file and diffed column by column against a reference cleaning, so
+  each decision - date parsing, currency conversion, dedup, refunds - is scored
+  on its own.
+
+cases:
+  - id: ds-wrangling-001
+    title: Normalise a sales export with three date formats and two decimal conventions
+    difficulty: hard
+    tags: [pandas, data-quality, currency, deduplication]
+    max_tokens: 2200
+    pass_threshold: 0.85
+    prompt: |
+      `messy_sales.csv` is an export from our order system. The first rows look
+      like this:
+
+      {{head:data/ds/messy_sales.csv:12}}
+
+      Write `clean(csv_path) -> pandas.DataFrame` implementing exactly these rules:
+
+      1. **Dates.** `order_date` arrives in three formats: `YYYY-MM-DD`,
+         `DD/MM/YYYY` (day first) and `Month DD, YYYY`. Parse all three into
+         datetimes.
+      2. **Duplicates.** Some rows are exact repeats and some differ only by
+         surrounding whitespace in `customer`. Strip whitespace on the text
+         columns first (collapsing internal runs of spaces in `customer` to one),
+         lowercase `status`, then drop duplicate rows, keeping the first.
+      3. **Region.** Map the case- and whitespace-variant values to exactly
+         `North`, `South`, `East`, `West`.
+      4. **Prices.** `unit_price` may carry a `$`, thousands separators, or a
+         European decimal comma (`45,90` means 45.90; `1,234.50` means 1234.50).
+         `N/A`, `null` and blanks are unusable - drop those rows entirely.
+      5. **Currency.** Convert to USD with fixed rates: USD 1.0, EUR 1.10,
+         GBP 1.27. Store as `unit_price_usd`, rounded to 4 decimals.
+      6. **Refunds.** Negative `qty` marks a refund. Keep those rows and flag them
+         with a boolean `is_return`.
+      7. **Total.** `amount_usd = qty * unit_price_usd`, rounded to 2 decimals.
+
+      Return exactly these columns, in this order:
+      `order_ref`, `order_date`, `customer`, `region`, `qty`, `unit_price_usd`,
+      `amount_usd`, `is_return`.
+
+      Sort by `order_date` then `order_ref`, and reset the index.
+
+      Return one Python code block defining `clean`. It will be called as
+      `clean("messy_sales.csv")`.
+    graders:
+      - type: python_exec
+        required: true
+        threshold: 0.75
+        config:
+          checker: tasks/ds-wrangling-001/check.py
+          timeout_s: 120
+          files:
+            messy_sales.csv: data/ds/messy_sales.csv
+            expected_clean.csv: tasks/ds-wrangling-001/expected_clean.csv
+    reference: |
+      ```python
+      """Normalise the sales export."""
+
+      from datetime import datetime
+
+      import numpy as np
+      import pandas as pd
+
+      FX = {"USD": 1.0, "EUR": 1.10, "GBP": 1.27}
+      CANON_REGION = {"north": "North", "south": "South", "east": "East", "west": "West"}
+      DATE_FORMATS = ("%Y-%m-%d", "%d/%m/%Y", "%B %d, %Y")
+
+
+      def _parse_date(value):
+          for fmt in DATE_FORMATS:
+              try:
+                  return pd.Timestamp(datetime.strptime(str(value).strip(), fmt))
+              except ValueError:
+                  continue
+          return pd.NaT
+
+
+      def _parse_price(value):
+          text = str(value).strip()
+          if not text or text.lower() in {"n/a", "null", "nan", "none"}:
+              return np.nan
+          text = "".join(ch for ch in text if ch.isdigit() or ch in ".,-")
+          if not text:
+              return np.nan
+          # A comma with no dot is a decimal comma; otherwise commas group thousands.
+          text = text.replace(",", ".") if ("," in text and "." not in text) \
+              else text.replace(",", "")
+          try:
+              return float(text)
+          except ValueError:
+              return np.nan
+
+
+      def clean(csv_path):
+          df = pd.read_csv(csv_path, dtype=str)
+
+          for col in ("order_ref", "customer", "region", "unit_price", "currency", "status"):
+              df[col] = df[col].astype(str).str.strip()
+          df["customer"] = df["customer"].str.replace(r"\s+", " ", regex=True)
+          df["region"] = df["region"].str.lower().map(CANON_REGION)
+          df["status"] = df["status"].str.lower()
+          df["qty"] = pd.to_numeric(df["qty"], errors="coerce").astype("int64")
+
+          df = df.drop_duplicates(
+              subset=["order_ref", "order_date", "customer", "region", "qty",
+                      "unit_price", "currency", "status"],
+              keep="first",
+          )
+
+          df["order_date"] = df["order_date"].apply(_parse_date)
+          df["unit_price_usd"] = (
+              df["unit_price"].apply(_parse_price) * df["currency"].map(FX)
+          ).round(4)
+          df = df[df["unit_price_usd"].notna()].copy()
+
+          df["is_return"] = df["qty"] < 0
+          df["amount_usd"] = (df["qty"] * df["unit_price_usd"]).round(2)
+
+          out = df[["order_ref", "order_date", "customer", "region", "qty",
+                    "unit_price_usd", "amount_usd", "is_return"]]
+          return out.sort_values(["order_date", "order_ref"]).reset_index(drop=True)
+      ```

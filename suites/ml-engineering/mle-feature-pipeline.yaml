@@ -1,0 +1,88 @@
+category: mle-feature-pipeline
+area: ml-engineering
+title: Leakage-free feature pipelines
+description: >
+  Build a pipeline, hand it over unfitted, and let the grader do the fitting on
+  training data it controls. There is no way to score well by touching the
+  holdout - the only route is a pipeline that handles missing values and
+  categoricals properly.
+
+cases:
+  - id: mle-featpipe-001
+    title: Beat the numeric-only baseline on churn
+    difficulty: medium
+    tags: [sklearn, pipelines, preprocessing, categorical]
+    max_tokens: 1800
+    pass_threshold: 0.75
+    prompt: |
+      `churn_train.csv` (1,200 rows) and `churn_test.csv` (400 rows) share these
+      columns:
+
+      {{head:data/mle/churn_train.csv:6}}
+
+      - `tenure_months` (int), `monthly_charges` (float, **~7% missing**),
+        `support_tickets` (int) - numeric
+      - `contract` (`month`/`one_year`/`two_year`), `region`
+        (`north`/`south`/`east`/`west`) - categorical strings
+      - `churned` (0/1) - the target
+
+      A median-imputed logistic regression on the three numeric columns scores
+      **AUC 0.7246** on the holdout. Beat it: the bar is **AUC >= 0.745**.
+
+      Write `build_pipeline()` returning an **unfitted** scikit-learn estimator
+      that:
+
+      - accepts the raw DataFrame with the target column already removed - it must
+        do its own imputation and categorical encoding;
+      - exposes `fit(X, y)` and `predict_proba(X)`;
+      - tolerates category values it did not see during fitting.
+
+      The grader calls `build_pipeline()`, fits it on the training file only, and
+      scores `predict_proba` on the holdout. Do not read either CSV in your code.
+
+      Return one Python code block defining `build_pipeline`.
+    graders:
+      - type: python_exec
+        required: true
+        threshold: 0.75
+        config:
+          checker: tasks/mle-featpipe-001/check.py
+          timeout_s: 180
+          files:
+            churn_train.csv: data/mle/churn_train.csv
+            churn_test.csv: data/mle/churn_test.csv
+    reference: |
+      ```python
+      """Churn pipeline: impute, encode, scale, classify - all fitted inside the CV fold."""
+
+      from sklearn.compose import ColumnTransformer
+      from sklearn.impute import SimpleImputer
+      from sklearn.linear_model import LogisticRegression
+      from sklearn.pipeline import Pipeline
+      from sklearn.preprocessing import OneHotEncoder, StandardScaler
+
+      NUMERIC = ["tenure_months", "monthly_charges", "support_tickets"]
+      CATEGORICAL = ["contract", "region"]
+
+
+      def build_pipeline():
+          numeric = Pipeline([
+              ("impute", SimpleImputer(strategy="median")),
+              ("scale", StandardScaler()),
+          ])
+          categorical = Pipeline([
+              ("impute", SimpleImputer(strategy="most_frequent")),
+              # handle_unknown='ignore' keeps unseen categories from blowing up at score time.
+              ("onehot", OneHotEncoder(handle_unknown="ignore")),
+          ])
+
+          preprocessor = ColumnTransformer([
+              ("num", numeric, NUMERIC),
+              ("cat", categorical, CATEGORICAL),
+          ])
+
+          return Pipeline([
+              ("preprocess", preprocessor),
+              ("model", LogisticRegression(max_iter=2000)),
+          ])
+      ```
