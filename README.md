@@ -22,6 +22,13 @@ craftbench leaderboard
 | 1 | anthropic/claude-opus-5  |   ...   |  ...  |   ...    |  ...  |  ...  |  ...  | $1.58  |
 ```
 
+> [!NOTE]
+> **Status.** The graders are verified in both directions — every reference
+> answer passes, every empty answer fails — but the suite has **not yet been run
+> against a real model**, so which cases actually separate a strong model from a
+> weak one is still unknown. That and the other open items are tracked in
+> [TODO.md](TODO.md).
+
 ## Why this exists
 
 Most public benchmarks measure something adjacent to the job: puzzle-solving,
@@ -381,6 +388,7 @@ integrations/         DeepEval pytest entry point
 scripts/              derives every expected answer from the committed data
 results/              SQLite database, artifacts, exports (local runs)
 docs/                 grader reference, adding evals, results, design notes, cost
+TODO.md               known gaps and the work to close them
 
 .claude-plugin/       plugin + marketplace manifests
 skills/craftbench/    the Claude Code skill and its reference
