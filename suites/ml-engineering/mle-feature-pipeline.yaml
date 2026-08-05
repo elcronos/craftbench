@@ -41,6 +41,11 @@ cases:
       scores `predict_proba` on the holdout. Do not read either CSV in your code.
 
       Return one Python code block defining `build_pipeline`.
+    # Training data only. churn_test.csv is the holdout the grader scores on: a
+    # model that could see it under the `tools` scaffold would fit on the test
+    # set and earn a legitimate-looking pass.
+    tool_files:
+      churn_train.csv: data/mle/churn_train.csv
     graders:
       - type: python_exec
         required: true

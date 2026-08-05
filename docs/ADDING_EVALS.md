@@ -99,6 +99,38 @@ See [GRADERS.md](GRADERS.md). Rules of thumb:
 - Use a judge only for something genuinely open-ended, at most one per case, and
   always alongside deterministic checks.
 
+## 4b. Decide what the `tools` scaffold may see
+
+Under `--scaffold tools` the model gets a workspace it can execute Python in. It
+is populated from the case's `tool_files`, which is **default-deny** — list
+nothing and the model gets an empty workspace, which is right for cases whose
+inputs are already in the prompt.
+
+```yaml
+    tool_files:
+      messy_sales.csv: data/ds/messy_sales.csv
+```
+
+> [!WARNING]
+> `tool_files` is deliberately separate from the grader's `files`, because
+> **grader fixtures include answer keys**. `ds-wrangling-001`'s grader copies in
+> `expected_clean.csv`; `mle-featpipe-001`'s copies in `churn_test.csv`, the
+> holdout it scores on. Reuse the grader's list and a model can read the expected
+> output — or fit straight on the test set — and earn a pass that looks entirely
+> legitimate.
+
+Rules for a new case:
+
+- expose **inputs only**: the messy CSV, the training split, the log file;
+- never the expected output, the holdout, or the checker;
+- SQL cases need nothing here — `run_sql` is offered automatically against the
+  `db` in the `sql_exec` grader, and the database is an input.
+
+Exposing a grader's `expected` file raises at runtime, and the full allowlist is
+pinned in `tests/test_harness.py::test_tool_files_allowlist_is_pinned`, so any
+change to what a model can see has to be made on purpose and reviewed. Update
+that test in the same commit.
+
 ## 5. Write the reference answer
 
 Every case needs `reference` (or `reference_script` for agentic cases). It is

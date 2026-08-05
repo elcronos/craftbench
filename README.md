@@ -157,6 +157,55 @@ Requires [uv](https://docs.astral.sh/uv/) on PATH. The plugin payload is ~2.2 MB
 
 `craftbench list --detail` prints every case.
 
+## What a score actually measures
+
+A benchmark score is never a property of a model alone — it belongs to the model
+**and** the harness around it. CraftBench makes that harness an explicit
+dimension instead of an unstated constant:
+
+| Scaffold | The model gets | Measures |
+|---|---|---|
+| `blind` (default) | One completion. No tools, no feedback. | What it produces first try — harder than deployment, more model-dominant |
+| `tools` | A scratch workspace it can run Python in, plus read-only SQL | The same task with a feedback loop — much closer to how it is actually deployed |
+
+```bash
+craftbench run --model anthropic/claude-opus-5 --scaffold blind
+craftbench run --model anthropic/claude-opus-5 --scaffold tools
+craftbench leaderboard
+```
+
+The leaderboard keys on **(model, scaffold)** and reports the delta:
+
+```
+## Scaffold effect (same model, with and without tools)
+
+| Model      | Blind | Tools | Gain    | Blind cost | Tools cost | Cost ratio |
+|------------|-------|-------|---------|------------|------------|------------|
+| model-a    | 61.2% | 84.0% | +22.8pp | $1.58      | $5.10      | 3.2x       |
+| model-b    | 66.4% | 71.1% |  +4.7pp | $0.31      | $1.05      | 3.4x       |
+```
+
+That gain is the number worth having. A model that jumps 20 points once it can
+run its own code is a good fit for an agentic harness; one that barely moves is
+already near its ceiling first try and the extra tokens buy little. Two models
+with the same blind score and different deltas are different products.
+
+**Pick the scaffold that matches your question.** "Which model is stronger?" →
+`blind`. "Which model should I run inside Claude Code?" → `tools`, because
+`blind` systematically understates models that lean on iteration, and it
+understates them *unevenly*.
+
+Cases that are themselves about tool use (`ai-agentic-tool-use`,
+`ai-prompt-injection`) keep their own loop under every scaffold, so the delta is
+never confounded by changing what they measure.
+
+> [!IMPORTANT]
+> The `tools` scaffold populates the model's workspace from a **default-deny**
+> `tool_files` allowlist, never from the grader's fixtures. Several cases keep
+> answer keys there — `expected.json`, `expected_clean.csv`, and the
+> `churn_test.csv` holdout — and a model that could read those would score a
+> legitimate-looking pass. Exposing a grader's `expected` file raises.
+
 ## How grading works
 
 A case is a prompt plus a list of graders. Each grader returns a score in

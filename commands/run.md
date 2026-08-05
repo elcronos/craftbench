@@ -1,6 +1,6 @@
 ---
 description: Benchmark a model on the CraftBench engineering suite and report the results
-argument-hint: <model> [--area swe|ds|mle|ai] [--max-cost N]
+argument-hint: <model> [--scaffold blind|tools] [--area swe|ds|mle|ai] [--max-cost N]
 ---
 
 Benchmark a model with CraftBench. Arguments: `$ARGUMENTS`
@@ -24,6 +24,12 @@ Steps:
    Add `--max-cost 3` unless the user already specified a budget or the model is
    `mock:*` / `ollama/*` (both free). If no scope flags were given, run the full
    suite.
+
+   On `--scaffold`: default is `blind` (one shot, no tools). If the user's
+   question is about running the model inside an agent or Claude Code, `blind`
+   answers the wrong question — offer `--scaffold tools`, and note it costs
+   roughly 3–5x, so raise `--max-cost` with it. If they want the comparison, run
+   both and report the delta from `craftbench leaderboard`.
 
 3. When it finishes, report:
    - overall score **and** pass rate (`N/25`), plus actual cost;

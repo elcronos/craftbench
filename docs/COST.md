@@ -28,6 +28,21 @@ and checkers hold the fixtures instead of the prompt.
 **One call per case.** Only agentic cases make several, bounded by `max_steps`
 (8–12).
 
+## The `tools` scaffold costs more
+
+`--scaffold tools` lets the model run code before answering, so a case becomes
+several calls instead of one, and each carries the growing tool transcript.
+Budget roughly **3–5x the blind cost**, bounded by `--max-tool-steps` (default 6).
+
+```bash
+craftbench run --model X --scaffold tools --max-cost 8
+craftbench run --model X --scaffold tools --max-tool-steps 3   # cheaper, tighter loop
+```
+
+Worth paying once per model: the blind→tools delta tells you whether that model
+is worth pairing with an agentic harness at all. Not worth paying on every run —
+the blind number is the cheap regression signal.
+
 ## Controls
 
 ```bash

@@ -94,6 +94,7 @@ def _hash_case(case_dict: dict[str, Any], deps: Iterable[Path]) -> str:
         "version": case_dict.get("version", 1),
         "graders": case_dict.get("graders", []),
         "agent": case_dict.get("agent"),
+        "tool_files": case_dict.get("tool_files"),
         "pass_threshold": case_dict.get("pass_threshold", 0.6),
     }
     h.update(json.dumps(graded, sort_keys=True, default=str).encode())
@@ -180,6 +181,7 @@ def load_category(path: Path) -> Category:
                 temperature=merged.get("temperature"),
                 pass_threshold=float(merged.get("pass_threshold", 0.6)),
                 agent=agent,
+                tool_files=dict(merged.get("tool_files") or {}),
                 reference=merged.get("reference"),
                 reference_script=merged.get("reference_script"),
                 source_path=str(path.relative_to(repo_root())),

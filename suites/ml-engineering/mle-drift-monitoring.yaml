@@ -50,6 +50,9 @@ cases:
 
       Return one Python code block defining `monitor`. It will be called as
       `monitor("drift_reference.csv", "drift_production.csv")`.
+    tool_files:
+      drift_reference.csv: data/mle/drift_reference.csv
+      drift_production.csv: data/mle/drift_production.csv
     graders:
       - type: python_exec
         required: true

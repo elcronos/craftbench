@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS runs (
     run_id          TEXT PRIMARY KEY,
     created_at      TEXT NOT NULL,
     model           TEXT NOT NULL,
+    scaffold        TEXT NOT NULL DEFAULT 'blind',
     judge_model     TEXT,
     judge_enabled   INTEGER NOT NULL DEFAULT 1,
     temperature     REAL,
@@ -70,12 +71,28 @@ CREATE INDEX IF NOT EXISTS idx_runs_model ON runs(model);
 MAX_OUTPUT_CHARS = 40_000
 
 
+#: Columns added after the first release. `CREATE TABLE IF NOT EXISTS` will not
+#: add a column to a database that already exists, so they are applied here.
+MIGRATIONS: list[tuple[str, str, str]] = [
+    ("runs", "scaffold", "TEXT NOT NULL DEFAULT 'blind'"),
+]
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    for table, column, spec in MIGRATIONS:
+        existing = {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}
+        if existing and column not in existing:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {spec}")
+    conn.commit()
+
+
 def connect(path: Path | None = None) -> sqlite3.Connection:
     p = Path(path or db_path())
     p.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(p)
     conn.row_factory = sqlite3.Row
     conn.executescript(SCHEMA)
+    _migrate(conn)
     return conn
 
 
@@ -84,10 +101,14 @@ def save_run(meta: RunMeta, results: Iterable[CaseResult], conn: sqlite3.Connect
     conn = conn or connect()
     try:
         conn.execute(
-            """INSERT OR REPLACE INTO runs VALUES
-               (:run_id,:created_at,:model,:judge_model,:judge_enabled,:temperature,:max_tokens,
-                :repeat,:selector,:tags,:notes,:suite_hash,:harness_version,:n_cases,:n_passed,
-                :score,:cost_usd,:duration_s,:cache_hits)""",
+            """INSERT OR REPLACE INTO runs
+               (run_id,created_at,model,scaffold,judge_model,judge_enabled,temperature,
+                max_tokens,repeat,selector,tags,notes,suite_hash,harness_version,n_cases,
+                n_passed,score,cost_usd,duration_s,cache_hits)
+               VALUES
+               (:run_id,:created_at,:model,:scaffold,:judge_model,:judge_enabled,:temperature,
+                :max_tokens,:repeat,:selector,:tags,:notes,:suite_hash,:harness_version,
+                :n_cases,:n_passed,:score,:cost_usd,:duration_s,:cache_hits)""",
             {**asdict(meta), "tags": json.dumps(meta.tags), "judge_enabled": int(meta.judge_enabled)},
         )
         conn.executemany(
@@ -237,6 +258,7 @@ def import_bundle(bundle: dict[str, Any], conn: sqlite3.Connection | None = None
                 run_id=run_id,
                 created_at=run["created_at"],
                 model=run["model"],
+                scaffold=run.get("scaffold") or "blind",
                 judge_model=run.get("judge_model"),
                 judge_enabled=bool(run.get("judge_enabled", 1)),
                 temperature=run.get("temperature") or 0.0,

@@ -55,6 +55,33 @@ The command prints a report: overall score, a breakdown by area and category, an
 every failure with the grader's reason. Relay the real numbers — never estimate or
 extrapolate a score the tool did not print.
 
+## Choosing the scaffold — ask which question they mean
+
+A score belongs to the model **and** the harness, so `--scaffold` is a first-class
+choice, not a detail:
+
+| Question the user is asking | Scaffold |
+|---|---|
+| "Which model is stronger?" | `blind` (default) — one shot, no tools |
+| "Which model should I run in Claude Code / my agent?" | `tools` — the model can run code and query the database first |
+
+`blind` understates deployed capability, and does so *unevenly* — models that
+lean on iteration lose more. If the user's question is about an agent, running
+only `blind` will mislead them; say so rather than quietly answering the other
+question.
+
+The number worth reporting is the **delta**:
+
+```bash
+craftbench run --model X --scaffold blind --max-cost 3
+craftbench run --model X --scaffold tools --max-cost 8
+craftbench leaderboard          # prints a "Scaffold effect" table
+```
+
+A large gain means that model is worth pairing with an agentic harness; a small
+one means it is near its ceiling first try and the extra tokens buy little.
+`tools` costs roughly 3–5x `blind`, so raise `--max-cost` accordingly.
+
 ## Comparing models
 
 Run each, then compare. Run ids come from `craftbench runs`.

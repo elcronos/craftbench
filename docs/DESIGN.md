@@ -117,6 +117,53 @@ Responses are cached by `(model, params, messages, tools)`. The point is not
 saving money on repeat sweeps — it is that **fixing a grader and re-scoring is
 free**, which is what makes iterating on graders practical.
 
+### Make the harness a dimension, not an assumption
+
+The most common way to misread a benchmark is to treat the number as a property
+of the model. It never is: output is always conditioned on the prompt format, the
+decoding parameters, and the scaffold. You cannot measure "the model itself".
+What you *can* do is decide whether the harness is a constant or a variable.
+
+CraftBench holds it constant within a run and makes it explicit across runs. Two
+scaffolds ship:
+
+* `blind` — one completion, no tools, no feedback.
+* `tools` — a workspace the model can execute Python in, plus read-only SQL.
+
+Under `blind`, eleven cases execute the model's code but the model never sees the
+result: it writes the fix, the query or the pipeline first try, with no chance to
+run it. That is a real signal, and it is *not* the signal you get from the same
+model inside an agent that can run the tests and iterate. Reporting only the
+blind number would systematically understate deployed capability, and understate
+it unevenly — models that lean on iteration lose more.
+
+So the headline is the **delta**: same model, `blind` → `tools`. It answers "how
+much does this model gain from being able to check its own work", which is what
+actually predicts agent performance, and it is a question a single score cannot
+answer at all.
+
+The cases that are themselves about tool use keep their own loop under every
+scaffold. Letting the scaffold change them would mean the delta was partly
+measuring a different task.
+
+External agent CLIs (claude-code, codex, opencode) are the intended next
+scaffold, and are the same thing the Supabase evals repo measures with its
+`experiment` concept. They register as another function in
+`craftbench/scaffolds/`.
+
+### Default-deny for anything the model can read
+
+The `tools` scaffold seeds the workspace from a per-case `tool_files` allowlist,
+never from the grader's fixture list. This is not tidiness. Four cases carry
+answer keys in their grader fixtures, and the worst is `mle-featpipe-001`, whose
+grader copies in `churn_test.csv` — the holdout it scores on. A scaffold that
+reused the grader's file list would let a model fit directly on the test set and
+report a clean pass, with nothing in the output to indicate it happened.
+
+Silent corruption of the answer key is the failure mode that destroys a benchmark
+without ever looking like a bug, so the default is deny, the allowlist is pinned
+by a test, and exposing a grader's `expected` file raises.
+
 ## Limitations
 
 **The subprocess sandbox is not a security boundary.** It strips the environment
@@ -153,6 +200,14 @@ and rotate in new cases periodically.
 **One judged case still carries judge variance.** `ai-rag-001`'s faithfulness
 score depends on the judge model. Keep `CRAFTBENCH_JUDGE_MODEL` fixed across a
 comparison, or run `--no-judge` throughout.
+
+**A `blind` score understates deployed capability.** It is a no-feedback,
+single-shot number. Quote it as such, and use the `tools` delta before concluding
+anything about how a model will behave inside an agent.
+
+**The `tools` scaffold is still not your agent.** It has one workspace, two
+tools, and a step budget — no planner, no memory, no repo, no skills. It is a
+lower bound on what a real harness adds, not a simulation of one.
 
 **Difficulty is not calibrated.** Cases were designed to have a specific wrong
 answer, not to sit at a target success rate. Some may turn out to be too easy or

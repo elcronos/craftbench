@@ -90,6 +90,12 @@ class Case:
     temperature: float | None = None
     pass_threshold: float = 0.6
     agent: AgentSpec | None = None
+    #: Inputs the `tools` scaffold may place in the model's workspace, as
+    #: ``{destination_name: repo_path}``. Default-deny: a case exposes nothing
+    #: unless listed here. Never put an answer key or a holdout split in this -
+    #: grader fixtures are a separate list precisely because several of them are
+    #: expected outputs.
+    tool_files: dict[str, str] = field(default_factory=dict)
     #: Model answer used by `craftbench validate` to prove the graders work.
     reference: str | None = None
     #: Scripted tool calls a reference agent would make, for agent cases.
@@ -157,6 +163,9 @@ class RunMeta:
     run_id: str
     created_at: str
     model: str
+    #: The scaffold the model ran under. A score belongs to the pair, so the
+    #: leaderboard and comparisons key on (model, scaffold) rather than model.
+    scaffold: str
     judge_model: str | None
     judge_enabled: bool
     temperature: float

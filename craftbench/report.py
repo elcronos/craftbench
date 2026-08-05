@@ -68,7 +68,7 @@ def run_report(run_id: str, *, verbose: bool = False) -> str:
     lines = [
         f"# CraftBench run `{run_id}`",
         "",
-        f"- **model**: `{meta['model']}`",
+        f"- **model**: `{meta['model']}`  ·  **scaffold**: `{meta['scaffold']}`",
         f"- **when**: {meta['created_at']}  (**{meta['duration_s']:.0f}s**, "
         f"{meta['cache_hits']} cached responses)",
         f"- **selection**: {meta['selector']}  ·  suite hash `{meta['suite_hash']}`",
@@ -136,11 +136,22 @@ def compare_runs(run_ids: list[str], *, level: str = "category") -> str:
 
     lines = ["# CraftBench comparison", ""]
     lines.append(md_table(
-        ["Run", "Model", "Cases", "Mean score", "Pass rate", "Cost", "Suite hash", "Judge"],
-        [[m["run_id"][:24], m["model"], m["n_cases"], pct(m["score"]),
+        ["Run", "Model", "Scaffold", "Cases", "Mean score", "Pass rate", "Cost",
+         "Suite hash", "Judge"],
+        [[m["run_id"][:26], m["model"], m["scaffold"], m["n_cases"], pct(m["score"]),
           pct((m["n_passed"] or 0) / max(m["n_cases"] or 1, 1)), f"${m['cost_usd']:.4f}",
           m["suite_hash"], "on" if m["judge_enabled"] else "off"] for m in metas],
     ))
+
+    scaffolds = {m["scaffold"] for m in metas}
+    models = {m["model"] for m in metas}
+    if len(scaffolds) > 1:
+        note = ("These runs used **different scaffolds**"
+                + (", holding the model fixed — so the difference is what the scaffold "
+                   "buys, not a model difference." if len(models) == 1
+                   else " *and* different models, so the two effects are confounded. "
+                        "Compare one variable at a time."))
+        lines += ["", f"> [!NOTE]", f"> {note}"]
 
     warnings = []
     hashes = {m["suite_hash"] for m in metas}
@@ -206,23 +217,26 @@ def leaderboard(*, select: str = "best", limit_runs: int = 200,
         if not runs:
             return "No runs recorded yet. Try: `craftbench run --model mock:reference`."
 
-        chosen: dict[str, dict[str, Any]] = {}
+        # A score belongs to the (model, scaffold) pair, so that is the unit here.
+        chosen: dict[tuple[str, str], dict[str, Any]] = {}
         for r in runs:
-            cur = chosen.get(r["model"])
+            key = (r["model"], r["scaffold"] or "blind")
+            cur = chosen.get(key)
             if cur is None:
-                chosen[r["model"]] = r
+                chosen[key] = r
             elif select == "best" and (r["score"] or 0) > (cur["score"] or 0):
-                chosen[r["model"]] = r
+                chosen[key] = r
             elif select == "latest" and r["created_at"] > cur["created_at"]:
-                chosen[r["model"]] = r
+                chosen[key] = r
 
         rows = []
-        for model, meta in chosen.items():
+        for (model, scaffold), meta in chosen.items():
             res = get_results(meta["run_id"], conn)
             by_area = _aggregate(res, "area")
             cost = meta["cost_usd"] or 0.0
             rows.append({
                 "model": model,
+                "scaffold": scaffold,
                 "run_id": meta["run_id"],
                 "score": meta["score"] or 0.0,
                 "pass_rate": (meta["n_passed"] or 0) / max(meta["n_cases"] or 1, 1),
@@ -235,23 +249,54 @@ def leaderboard(*, select: str = "best", limit_runs: int = 200,
         conn.close()
 
     rows.sort(key=lambda r: r["score"], reverse=True)
-    headers = ["#", "Model", "Overall", "Pass", *[AREAS[a].split()[0] for a in AREAS],
-               "Cases", "Cost", "$/100 cases"]
+    headers = ["#", "Model", "Scaffold", "Overall", "Pass",
+               *[AREAS[a].split()[0] for a in AREAS], "Cases", "Cost", "$/100 cases"]
     table = []
     for i, r in enumerate(rows, 1):
         per_100 = (r["cost"] / r["n"] * 100) if r["n"] else 0.0
         table.append([
-            i, r["model"], pct(r["score"]), pct(r["pass_rate"]),
+            i, r["model"], r["scaffold"], pct(r["score"]), pct(r["pass_rate"]),
             *[pct(r["areas"][a]) if a in r["areas"] else "-" for a in AREAS],
             r["n"], f"${r['cost']:.3f}", f"${per_100:.2f}",
         ])
 
-    note = ""
+    out = [f"# CraftBench leaderboard ({select} run per model x scaffold)", "",
+           md_table(headers, table)]
+
+    # The headline for "which model + scaffold should we ship": how much each
+    # model gains from being able to check its own work, and what that costs.
+    by_model: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)
+    for r in rows:
+        by_model[r["model"]][r["scaffold"]] = r
+    paired = {m: s for m, s in by_model.items() if "blind" in s and "tools" in s}
+    if paired:
+        delta_rows = []
+        for model, s in sorted(paired.items(),
+                               key=lambda kv: kv[1]["tools"]["score"], reverse=True):
+            blind, tools = s["blind"], s["tools"]
+            gain = tools["score"] - blind["score"]
+            cost_ratio = (tools["cost"] / blind["cost"]) if blind["cost"] else float("nan")
+            delta_rows.append([
+                model, pct(blind["score"]), pct(tools["score"]),
+                f"{'+' if gain >= 0 else ''}{100 * gain:.1f}pp",
+                f"${blind['cost']:.3f}", f"${tools['cost']:.3f}",
+                "-" if cost_ratio != cost_ratio else f"{cost_ratio:.1f}x",
+            ])
+        out += [
+            "", "## Scaffold effect (same model, with and without tools)", "",
+            md_table(["Model", "Blind", "Tools", "Gain", "Blind cost", "Tools cost",
+                      "Cost ratio"], delta_rows),
+            "",
+            "A large gain means the model uses feedback well and is worth pairing with "
+            "an agentic harness; a small one means it is already near its ceiling first "
+            "try, and the extra tokens buy little.",
+        ]
+
     if len({r["suite_hash"] for r in rows}) > 1:
-        note = ("\n> [!WARNING]\n> Runs in this table used different suite versions; "
-                "re-run the older models to compare fairly.\n")
-    return (f"# CraftBench leaderboard ({select} run per model)\n\n"
-            + md_table(headers, table) + "\n" + note)
+        out += ["", "> [!WARNING]",
+                "> Runs in this table used different suite versions; re-run the older "
+                "ones to compare fairly."]
+    return "\n".join(out) + "\n"
 
 
 def results_csv(run_id: str) -> str:

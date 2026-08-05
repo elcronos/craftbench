@@ -120,6 +120,29 @@ def list_cases(
 
 
 @app.command()
+def scaffolds() -> None:
+    """List the ways a model can be given the task."""
+    from .scaffolds import available as available_scaffolds
+
+    table = Table(title="Scaffolds")
+    table.add_column("Name", style="bold")
+    table.add_column("What the model gets")
+    table.add_column("Measures")
+    described = {
+        "blind": ("one completion, no tools, no feedback",
+                  "what the model produces first try"),
+        "tools": ("a scratch workspace it can run Python in, plus read-only SQL",
+                  "the same task with a feedback loop, closer to deployment"),
+    }
+    for name in available_scaffolds():
+        gets, measures = described.get(name, ("-", "-"))
+        table.add_row(name, gets, measures)
+    console.print(table)
+    console.print("[dim]The interesting number is the delta for one model: "
+                  "`craftbench leaderboard` reports it.[/]")
+
+
+@app.command()
 def graders() -> None:
     """List the grader types a case can use."""
     from .graders import available
@@ -134,7 +157,8 @@ def graders() -> None:
 def _run_impl(
     *, model: str, area, category, case, tag, difficulty, limit, repeat, concurrency,
     judge_model, no_judge, temperature, max_tokens, no_cache, sandbox, max_cost, tags,
-    notes, save: bool, quiet: bool = False,
+    notes, save: bool, quiet: bool = False, scaffold: str = "blind",
+    max_tool_steps: int = 6,
 ):
     from .runner import RunConfig, run_suite
     from .store import save_run
@@ -157,6 +181,8 @@ def _run_impl(
 
     cfg = RunConfig(
         model=model,
+        scaffold=scaffold,
+        max_tool_steps=max_tool_steps,
         judge_model=judge_model or os.environ.get("CRAFTBENCH_JUDGE_MODEL"),
         judge_enabled=not no_judge,
         temperature=temperature,
@@ -180,7 +206,7 @@ def _run_impl(
             BarColumn(), TextColumn("{task.completed}/{task.total}"), TimeElapsedColumn(),
             console=console,
         ) as progress:
-            task = progress.add_task(f"[cyan]{model}", total=total)
+            task = progress.add_task(f"[cyan]{model} [dim]({scaffold})[/]", total=total)
 
             def tick(res):
                 mark = "[green]pass[/]" if res.passed else "[red]FAIL[/]"
@@ -197,6 +223,8 @@ def _run_impl(
 @app.command()
 def run(
     model: str = typer.Option(..., "--model", "-m", help="Any LiteLLM model string, e.g. anthropic/claude-opus-5. Use mock:reference for a free dry run."),
+    scaffold: str = typer.Option("blind", "--scaffold", "-s", help="blind = one shot, no tools. tools = the model can run code and query the database before answering."),
+    max_tool_steps: int = typer.Option(6, "--max-tool-steps", help="Tool turns the `tools` scaffold may spend per case."),
     area: list[str] = typer.Option(None, "--area", "-a"),
     category: list[str] = typer.Option(None, "--category", "-c"),
     case: list[str] = typer.Option(None, "--case"),
@@ -217,14 +245,23 @@ def run(
     report_after: bool = typer.Option(True, "--report/--no-report"),
 ) -> None:
     """Run the suite (or a slice of it) against one model."""
+    from .scaffolds import available as available_scaffolds
+
+    if scaffold not in available_scaffolds():
+        console.print(f"[red]Unknown scaffold {scaffold!r}; "
+                      f"available: {', '.join(available_scaffolds())}[/]")
+        raise typer.Exit(2)
+
     meta, results = _run_impl(
+        scaffold=scaffold, max_tool_steps=max_tool_steps,
         model=model, area=area, category=category, case=case, tag=tag, difficulty=difficulty,
         limit=limit, repeat=repeat, concurrency=concurrency, judge_model=judge_model,
         no_judge=no_judge, temperature=temperature, max_tokens=max_tokens, no_cache=no_cache,
         sandbox=sandbox, max_cost=max_cost, tags=tags, notes=notes, save=True,
     )
     console.print(
-        f"\n[bold]{meta.run_id}[/]  score [bold]{100 * meta.score:.1f}%[/]  "
+        f"\n[bold]{meta.run_id}[/]  scaffold [bold]{meta.scaffold}[/]  "
+        f"score [bold]{100 * meta.score:.1f}%[/]  "
         f"passed {meta.n_passed}/{meta.n_cases}  cost ${meta.cost_usd:.4f}  "
         f"{meta.duration_s:.0f}s"
     )
@@ -243,6 +280,7 @@ def validate(
     check_null: bool = typer.Option(True, "--check-null/--no-check-null",
                                     help="Also verify empty answers fail every case."),
     concurrency: int = typer.Option(4, "--concurrency", "-j"),
+    scaffold: str = typer.Option("blind", "--scaffold", "-s"),
 ) -> None:
     """Self-test the suite offline: reference answers must pass, empty answers must fail.
 
@@ -256,6 +294,7 @@ def validate(
         difficulty=None, limit=None, repeat=1, concurrency=concurrency, judge_model=None,
         no_judge=True, temperature=0.0, max_tokens=1600, no_cache=True, sandbox="subprocess",
         max_cost=None, tags=["validate"], notes="suite self-test", save=False,
+        scaffold=scaffold,
     )
     bad = [r for r in results if not r.passed]
     if bad:
@@ -277,7 +316,7 @@ def validate(
             difficulty=None, limit=None, repeat=1, concurrency=concurrency, judge_model=None,
             no_judge=True, temperature=0.0, max_tokens=1600, no_cache=True,
             sandbox="subprocess", max_cost=None, tags=["validate"], notes="null baseline",
-            save=False, quiet=True,
+            save=False, quiet=True, scaffold=scaffold,
         )
         lenient = [r for r in null_results if r.passed]
         if lenient:
@@ -309,11 +348,11 @@ def runs(limit: int = typer.Option(20, "--limit", "-n"), model: str = typer.Opti
     table = Table(title=f"{len(rows)} run(s)")
     # run_id must stay copy-pasteable, so never let rich truncate it.
     table.add_column("run_id", overflow="fold", no_wrap=False)
-    for col in ("created", "model", "cases", "score", "pass", "cost"):
+    for col in ("created", "model", "scaffold", "cases", "score", "pass", "cost"):
         table.add_column(col)
     for r in rows:
         table.add_row(
-            r["run_id"], r["created_at"][:16], r["model"], str(r["n_cases"]),
+            r["run_id"], r["created_at"][:16], r["model"], r["scaffold"], str(r["n_cases"]),
             f"{100 * (r['score'] or 0):.1f}%", f"{r['n_passed']}/{r['n_cases']}",
             f"${r['cost_usd'] or 0:.4f}",
         )

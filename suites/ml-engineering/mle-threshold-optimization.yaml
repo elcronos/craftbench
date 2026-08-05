@@ -45,6 +45,8 @@ cases:
 
       Return one Python code block defining `optimise`. It will be called as
       `optimise("fraud_scores.csv")`.
+    tool_files:
+      fraud_scores.csv: data/mle/fraud_scores.csv
     graders:
       - type: python_exec
         required: true

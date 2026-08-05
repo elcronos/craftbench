@@ -101,6 +101,7 @@ def run_python(
     backend: str = "subprocess",
     image: str = DEFAULT_IMAGE,
     keep_dir: Path | None = None,
+    workdir: Path | None = None,
 ) -> tuple[ExecResult, Path]:
     """Materialise a scratch directory, run ``python argv`` in it, return the result.
 
@@ -108,8 +109,14 @@ def run_python(
     ``copy_files`` maps relative filename -> source path (checkers, fixtures, data).
     The scratch directory is returned so callers can copy artifacts out; it is
     deleted unless ``keep_dir`` is given.
+
+    Pass ``workdir`` to run inside a directory the caller owns and keeps. The
+    tools scaffold uses this so a model's successive ``run_python`` calls share
+    one workspace and files it writes persist between them.
     """
-    workdir = Path(tempfile.mkdtemp(prefix="craftbench-"))
+    caller_owns_dir = workdir is not None
+    workdir = Path(workdir) if workdir is not None else Path(tempfile.mkdtemp(prefix="craftbench-"))
+    workdir.mkdir(parents=True, exist_ok=True)
     try:
         for name, content in (files or {}).items():
             dest = workdir / name
@@ -146,7 +153,7 @@ def run_python(
             shutil.copytree(workdir, keep_dir, dirs_exist_ok=True)
         return result, workdir
     finally:
-        if not keep_dir:
+        if not keep_dir and not caller_owns_dir:
             shutil.rmtree(workdir, ignore_errors=True)
 
 

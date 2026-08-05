@@ -48,6 +48,9 @@ cases:
 
       Return one Python code block defining `clean`. It will be called as
       `clean("messy_sales.csv")`.
+    # Input only. expected_clean.csv is the answer key and stays with the grader.
+    tool_files:
+      messy_sales.csv: data/ds/messy_sales.csv
     graders:
       - type: python_exec
         required: true

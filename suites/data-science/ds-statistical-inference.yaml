@@ -46,6 +46,8 @@ cases:
       Return one Python code block defining `analyse`. It will be called as
       `analyse("trial_measurements.csv")`. `scipy`, `numpy` and `pandas` are
       available.
+    tool_files:
+      trial_measurements.csv: data/ds/trial_measurements.csv
     graders:
       - type: python_exec
         required: true

@@ -219,6 +219,7 @@ def test_run_export_import_round_trips(tmp_path):
     other = tmp_path / "b.db"
     meta = RunMeta(
         run_id="r1", created_at="2026-01-01T00:00:00", model="test/model",
+        scaffold="blind",
         judge_model=None, judge_enabled=False, temperature=0.0, max_tokens=100,
         repeat=1, selector="all", tags=["x"], notes="", suite_hash="abc",
         harness_version="1", n_cases=1, n_passed=1, score=1.0,
@@ -252,6 +253,119 @@ def test_import_rejects_a_foreign_bundle(tmp_path):
     with pytest.raises(ValueError):
         import_bundle({"some_other_tool": 1, "runs": []}, conn)
     conn.close()
+
+
+# -------------------------------------------------------------------- scaffolds
+
+
+def test_tools_scaffold_runs_code_and_feeds_the_result_back():
+    from craftbench.scaffolds import ScaffoldContext, get
+
+    case = _case([GraderSpec(type="keywords", config={"must_include": ["42"]})])
+    script = MockScript([
+        {"tool": "run_python", "args": {"code": "print(6 * 7)"}},
+        {"final": "the answer is 42"},
+    ])
+    run = get("tools")(ModelClient("mock:reference"), case, ScaffoldContext(mock=script))
+
+    assert [c["name"] for c in run.calls] == ["run_python"]
+    assert "42" in run.calls[0]["result"]["stdout"]
+    assert run.calls[0]["result"]["exit_code"] == 0
+    assert run.final_text == "the answer is 42"
+    assert not run.hit_step_limit
+
+
+def test_tools_workspace_persists_files_between_calls():
+    from craftbench.scaffolds import ScaffoldContext
+    from craftbench.scaffolds.tools import _Workspace
+
+    workspace = _Workspace(_case([GraderSpec(type="keywords")]), ScaffoldContext())
+    try:
+        workspace.call("run_python", {"code": "open('note.txt','w').write('kept')"})
+        result = workspace.call("run_python", {"code": "print(open('note.txt').read())"})
+        assert "kept" in result["stdout"]
+    finally:
+        workspace.cleanup()
+
+
+@pytest.mark.parametrize(
+    "case_id,allowed,forbidden",
+    [
+        # The holdout the grader scores on: exposing it would let a model fit
+        # directly on the test set and earn a legitimate-looking pass.
+        ("mle-featpipe-001", "churn_train.csv", "churn_test.csv"),
+        # The reference cleaning output.
+        ("ds-wrangling-001", "messy_sales.csv", "expected_clean.csv"),
+    ],
+)
+def test_tools_workspace_never_contains_an_answer_key(case_id, allowed, forbidden):
+    from craftbench.scaffolds import ScaffoldContext
+    from craftbench.scaffolds.tools import _Workspace
+
+    case = next(c for c in all_cases() if c.id == case_id)
+    workspace = _Workspace(case, ScaffoldContext())
+    try:
+        present = {p.name for p in workspace.dir.rglob("*")}
+        assert allowed in present
+        assert forbidden not in present, f"{case_id} leaks {forbidden} into the tool sandbox"
+    finally:
+        workspace.cleanup()
+
+
+def test_tools_workspace_refuses_a_case_that_exposes_the_expected_file():
+    from craftbench.scaffolds import ScaffoldContext
+    from craftbench.scaffolds.tools import _Workspace
+
+    case = _case([GraderSpec(type="sql_exec", config={
+        "db": "data/ds/shop.sqlite", "expected": "tasks/ds-sql-001/expected.json"})])
+    case.tool_files = {"answers.json": "tasks/ds-sql-001/expected.json"}
+    with pytest.raises(ValueError, match="expected-answer file"):
+        _Workspace(case, ScaffoldContext())
+
+
+def test_tool_files_allowlist_is_pinned():
+    """Changing what a model can see changes the task. Make it deliberate."""
+    actual = {c.id: dict(c.tool_files) for c in all_cases() if c.tool_files}
+    assert actual == {
+        "ds-wrangling-001": {"messy_sales.csv": "data/ds/messy_sales.csv"},
+        "ds-stats-001": {"trial_measurements.csv": "data/ds/trial_measurements.csv"},
+        "mle-threshold-001": {"fraud_scores.csv": "data/mle/fraud_scores.csv"},
+        "mle-drift-001": {
+            "drift_reference.csv": "data/mle/drift_reference.csv",
+            "drift_production.csv": "data/mle/drift_production.csv",
+        },
+        "mle-featpipe-001": {"churn_train.csv": "data/mle/churn_train.csv"},
+    }
+
+
+def test_agentic_cases_ignore_the_scaffold():
+    """Their own tool loop is the thing under test; swapping scaffolds would
+    change what they measure and confound the blind/tools delta."""
+    from craftbench.scaffolds import ScaffoldContext, get
+
+    case = next(c for c in all_cases() if c.id == "ai-agent-001")
+    client = ModelClient("mock:reference")
+    runs = {
+        name: get(name)(client, case, ScaffoldContext(
+            mock=MockScript(case.reference_script or [])))
+        for name in ("blind", "tools")
+    }
+    assert [c["name"] for c in runs["blind"].calls] == [c["name"] for c in runs["tools"].calls]
+
+
+def test_store_migration_adds_scaffold_to_an_existing_database(tmp_path):
+    import sqlite3
+
+    db = tmp_path / "old.db"
+    legacy = sqlite3.connect(db)
+    legacy.execute("CREATE TABLE runs (run_id TEXT PRIMARY KEY, created_at TEXT, model TEXT)")
+    legacy.commit()
+    legacy.close()
+
+    conn = connect(db)
+    columns = {r["name"] for r in conn.execute("PRAGMA table_info(runs)")}
+    conn.close()
+    assert "scaffold" in columns
 
 
 # ------------------------------------------------------------- suite integrity

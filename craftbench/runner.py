@@ -13,23 +13,24 @@ from threading import Lock
 from typing import Callable
 
 from . import HARNESS_VERSION
-from .agent import run_agent
 from .graders import GradingContext, grade_case
 from .loader import suite_hash
 from .paths import artifacts_dir
 from .provider import MockScript, ModelClient
+from .scaffolds import DEFAULT_SYSTEM, ScaffoldContext
+from .scaffolds import get as get_scaffold
 from .types import Case, CaseResult, GraderResult, RunMeta
 
-DEFAULT_SYSTEM = (
-    "You are an expert engineer. Answer the task directly and completely. "
-    "When the task asks for code, return one complete code block. "
-    "When the task asks for JSON, return only the JSON object."
-)
+__all__ = ["DEFAULT_SYSTEM", "RunConfig", "run_suite", "new_run_id"]
 
 
 @dataclass
 class RunConfig:
     model: str
+    #: How the model is given the task: `blind` (one shot) or `tools`
+    #: (execute-and-iterate). Recorded with the run, because a score belongs to
+    #: the model *and* the scaffold, not the model alone.
+    scaffold: str = "blind"
     judge_model: str | None = None
     judge_enabled: bool = True
     temperature: float = 0.0
@@ -39,6 +40,7 @@ class RunConfig:
     use_cache: bool = True
     sandbox: str = "subprocess"
     docker_image: str = "craftbench-sandbox:latest"
+    max_tool_steps: int = 6
     max_cost_usd: float | None = None
     tags: list[str] = field(default_factory=list)
     notes: str = ""
@@ -46,10 +48,10 @@ class RunConfig:
     save_artifacts: bool = True
 
 
-def new_run_id(model: str) -> str:
-    slug = "".join(ch if ch.isalnum() else "-" for ch in model.split("/")[-1])[:24].strip("-")
+def new_run_id(model: str, scaffold: str = "blind") -> str:
+    slug = "".join(ch if ch.isalnum() else "-" for ch in model.split("/")[-1])[:20].strip("-")
     salt = "".join(random.choices(string.ascii_lowercase + string.digits, k=4))
-    return f"{datetime.now(timezone.utc):%Y%m%d-%H%M%S}-{slug}-{salt}"
+    return f"{datetime.now(timezone.utc):%Y%m%d-%H%M%S}-{slug}-{scaffold}-{salt}"
 
 
 class BudgetExceeded(Exception):
@@ -58,29 +60,26 @@ class BudgetExceeded(Exception):
 
 def _run_one(case: Case, attempt: int, client: ModelClient, cfg: RunConfig) -> CaseResult:
     started = time.time()
-    agent_run = None
-    output = ""
-    error = None
-    prompt_tokens = completion_tokens = 0
-    cost = 0.0
-    cached = False
 
-    mock_text = case.reference if client.is_mock else None
+    mock = None
+    if client.is_mock:
+        mock = MockScript(case.reference_script or []) if case.is_agentic else case.reference
 
-    if case.is_agentic:
-        script = MockScript(case.reference_script or []) if client.is_mock else None
-        agent_run = run_agent(client, case, mock=script)
-        output = agent_run.final_text
-        error = agent_run.error
-        prompt_tokens, completion_tokens = agent_run.prompt_tokens, agent_run.completion_tokens
-        cost, cached = agent_run.cost_usd, agent_run.cached
-    else:
-        messages = [{"role": "system", "content": case.system or DEFAULT_SYSTEM},
-                    {"role": "user", "content": case.prompt}]
-        comp = client.chat(messages, max_tokens=case.max_tokens, mock=mock_text)
-        output, error = comp.text, comp.error
-        prompt_tokens, completion_tokens = comp.prompt_tokens, comp.completion_tokens
-        cost, cached = comp.cost_usd, comp.cached
+    scaffold = get_scaffold(cfg.scaffold)
+    agent_run = scaffold(
+        client,
+        case,
+        ScaffoldContext(
+            sandbox=cfg.sandbox,
+            docker_image=cfg.docker_image,
+            max_tool_steps=cfg.max_tool_steps,
+            mock=mock,
+        ),
+    )
+    output = agent_run.final_text
+    error = agent_run.error
+    prompt_tokens, completion_tokens = agent_run.prompt_tokens, agent_run.completion_tokens
+    cost, cached = agent_run.cost_usd, agent_run.cached
 
     if error:
         return CaseResult(
@@ -120,7 +119,7 @@ def run_suite(
         max_tokens=cfg.max_tokens,
         use_cache=cfg.use_cache,
     )
-    run_id = new_run_id(cfg.model)
+    run_id = new_run_id(cfg.model, cfg.scaffold)
     started = time.time()
     results: list[CaseResult] = []
     lock = Lock()
@@ -167,6 +166,7 @@ def run_suite(
         run_id=run_id,
         created_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
         model=cfg.model,
+        scaffold=cfg.scaffold,
         judge_model=cfg.judge_model if cfg.judge_enabled else None,
         judge_enabled=cfg.judge_enabled,
         temperature=cfg.temperature,
